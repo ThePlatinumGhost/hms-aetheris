@@ -199,6 +199,15 @@ export function createEffects(scene, shipData) {
         g.mesh.rotation[g.axis] += dt * g.speed;
       }
 
+      // Astrolabe gyro rings precess slowly on independent axes
+      for (const g of animated.gyros) {
+        g.group.rotation.y += dt * 0.35;
+        g.ring1.rotation.x += dt * 0.5;
+        g.ring1.rotation.y += dt * 0.28;
+        g.ring2.rotation.z += dt * 0.42;
+        g.ring2.rotation.x += dt * 0.3;
+      }
+
       // Turbine fans spin hard; plumes breathe with engine pulse
       for (const f of fans) f.mesh.rotation.z += dt * f.speed;
       const pulse = 1.0 + Math.sin(elapsed * 8.0) * 0.08;

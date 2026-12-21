@@ -61,6 +61,15 @@ export function createMaterials() {
     roughness: 0.18,
   });
 
+  // Dimmer, pane-free glass for domes so they read as lanterns, not white blobs
+  const domeGlass = new THREE.MeshStandardMaterial({
+    color: 0xffd9a0,
+    emissive: 0xffa83e,
+    emissiveIntensity: 1.35,
+    metalness: 0.1,
+    roughness: 0.15,
+  });
+
   const aetherCore = new THREE.MeshStandardMaterial({
     color: 0x1fd0f2,
     emissive: 0x18b8e8,
@@ -76,6 +85,7 @@ export function createMaterials() {
     copper,
     mahogany,
     warmGlass,
+    domeGlass,
     aetherCore,
   };
 }

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 export function createShip(materials) {
   const ship = new THREE.Group();
   ship.name = 'SteampunkSpaceship';
-  const animated = { gears: [], thrusters: [] };
+  const animated = { gears: [], thrusters: [], gyros: [] };
 
   const M = materials;
   const add = (geo, mat, x = 0, y = 0, z = 0, parent = ship) => {
@@ -118,10 +118,33 @@ export function createShip(materials) {
   add(cyl(1.22, 1.22, 0.34, 20), M.warmGlass, 0, 2.08, 0.6); // glowing window band
   add(cyl(1.28, 1.28, 0.12, 20), M.brass, 0, 2.28, 0.6); // brass sill lip above band
   add(cyl(0.85, 0.95, 0.5, 18), M.brass, 0, 2.66, 0.6);
-  const dome = add(new THREE.SphereGeometry(0.82, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), M.warmGlass, 0, 2.9, 0.6);
+  // Framed astrolabe dome: dim glass under brass mullion ribs + meridian ring
+  const dome = add(new THREE.SphereGeometry(0.82, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), M.domeGlass, 0, 2.9, 0.6);
   dome.castShadow = false;
-  add(new THREE.ConeGeometry(0.16, 0.55, 10), M.brass, 0, 3.72, 0.6);
+  for (const a of [0.0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    // Full hoop through the dome centre: top half frames the glass,
+    // bottom half stays hidden inside the brass drum below.
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.035, 6, 20), M.brass);
+    rib.position.set(0, 2.9, 0.6);
+    rib.rotation.y = a;
+    rib.castShadow = true;
+    ship.add(rib);
+  }
+  const meridian = add(new THREE.TorusGeometry(0.88, 0.04, 8, 24), M.brass, 0, 2.9, 0.6);
+  meridian.rotation.z = 0.4; // tilted astrolabe ring
+  add(new THREE.TorusGeometry(0.88, 0.035, 8, 24), M.agedBrass, 0, 2.9, 0.6).rotation.x = 0.5;
+  const domeTip = add(new THREE.ConeGeometry(0.16, 0.55, 10), M.brass, 0, 3.72, 0.6);
+  domeTip.castShadow = true;
   add(sph(0.11, 12, 10), M.warmGlass, 0, 4.05, 0.6);
+  // Gyroscopic astrolabe rings (animated precession in effects.update)
+  const gyro = new THREE.Group();
+  gyro.position.set(0, 2.9, 0.6);
+  const gyroRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.035, 8, 28), M.brass);
+  const gyroRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.03, 8, 28), M.agedBrass);
+  gyroRing2.rotation.x = Math.PI / 2;
+  gyro.add(gyroRing1, gyroRing2);
+  ship.add(gyro);
+  animated.gyros.push({ group: gyro, ring1: gyroRing1, ring2: gyroRing2 });
   // Bridge support struts
   strut([-1.25, 0.9, -0.1], [-0.7, 1.6, 0.35], 0.09, M.brass);
   strut([1.25, 0.9, -0.1], [0.7, 1.6, 0.35], 0.09, M.brass);
@@ -248,6 +271,80 @@ export function createShip(materials) {
     }
     add(box(0.06, 0.06, 2.6), M.brass, s * 1.05, 1.85, -3.25);
   }
+
+  // ---- Instanced deck dressing: rivets, lamp posts, deck cargo ----
+  // Hull rivet field (one InstancedMesh, static — 1 draw call)
+  const rivetGeo = new THREE.SphereGeometry(0.055, 8, 6);
+  const rivets = new THREE.InstancedMesh(rivetGeo, M.brass, 240);
+  const dummy = new THREE.Object3D();
+  let rivetCount = 0;
+  for (let row = 0; row < 4; row++) {
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 14; i++) {
+        const z = -5.2 + i * 0.78;
+        const taper = 1 - Math.max(0, (Math.abs(z) - 3.6) * 0.11);
+        const x = s * 1.38 * taper;
+        const y = -0.75 + row * 0.5;
+        if (Math.abs(x) < 0.5 || rivetCount >= 240) continue;
+        dummy.position.set(x, y, z);
+        dummy.rotation.set(0, s * Math.PI / 2, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        rivets.setMatrixAt(rivetCount++, dummy.matrix);
+      }
+    }
+  }
+  rivets.count = rivetCount;
+  rivets.castShadow = false;
+  rivets.receiveShadow = true;
+  ship.add(rivets);
+
+  // Deck lamp posts: brass pole + warm glass sphere (instanced)
+  const lampPosts = [
+    [-1.1, 1.35, 4.0], [1.1, 1.35, 4.0],
+    [-1.2, 1.35, -1.0], [1.2, 1.35, -1.0],
+    [-1.1, 1.35, -4.4], [1.1, 1.35, -4.4],
+  ];
+  const poleGeo = new THREE.CylinderGeometry(0.035, 0.045, 0.62, 8);
+  const poles = new THREE.InstancedMesh(poleGeo, M.brass, lampPosts.length);
+  const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 12, 10), M.warmGlass, lampPosts.length);
+  lampPosts.forEach(([x, y, z], i) => {
+    dummy.position.set(x, y + 0.31, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix(); poles.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, y + 0.68, z); dummy.updateMatrix(); lamps.setMatrixAt(i, dummy.matrix);
+  });
+  poles.castShadow = true; lamps.castShadow = false;
+  ship.add(poles, lamps);
+
+  // Deck cargo: copper pressure tanks + mahogany crates (instanced)
+  const tankGeo = new THREE.SphereGeometry(0.34, 14, 10);
+  const tanks = new THREE.InstancedMesh(tankGeo, M.copper, 8);
+  const tankPos = [[-0.9, 1.6, 2.4], [0.85, 1.6, 2.1], [-1.0, 1.6, -1.5], [1.0, 1.6, -1.9], [-0.95, 1.6, -4.2], [0.95, 1.6, -4.0], [0.0, 1.62, 3.1], [-0.55, 1.6, -0.6]];
+  tankPos.forEach(([x, y, z], i) => {
+    dummy.position.set(x, y, z); dummy.rotation.set(0, i * 0.7, 0); dummy.scale.set(1, 0.85, 1);
+    dummy.updateMatrix(); tanks.setMatrixAt(i, dummy.matrix);
+  });
+  tanks.castShadow = true; tanks.receiveShadow = true; ship.add(tanks);
+  const crateGeo = new THREE.BoxGeometry(0.55, 0.4, 0.5);
+  const crates = new THREE.InstancedMesh(crateGeo, M.mahogany, 4);
+  [[-0.75, 1.55, 1.15], [0.8, 1.55, 1.4], [-0.8, 1.55, -2.7], [0.75, 1.55, -3.1]].forEach(([x, y, z], i) => {
+    dummy.position.set(x, y, z); dummy.rotation.set(0, (i % 2 ? 0.25 : -0.2), 0); dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix(); crates.setMatrixAt(i, dummy.matrix);
+  });
+  crates.castShadow = true; crates.receiveShadow = true; ship.add(crates);
+
+  // Port-side gear cluster (mirror of starboard, smaller) for symmetric detail
+  const portGears = new THREE.Group();
+  portGears.position.set(-1.56, 0.55, 1.6);
+  portGears.rotation.y = -Math.PI / 2;
+  ship.add(portGears);
+  const pg1 = gearMesh(0.36, 9, 0.12, M.agedBrass);
+  portGears.add(pg1);
+  const pg2 = gearMesh(0.26, 7, 0.12, M.brass);
+  pg2.position.set(0.52, 0.24, 0.1);
+  portGears.add(pg2);
+  animated.gears.push({ mesh: pg1, axis: 'z', speed: -1.4 });
+  animated.gears.push({ mesh: pg2, axis: 'z', speed: 1.4 * (9 / 7) });
 
   return { group: ship, animated };
 }
