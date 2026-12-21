@@ -1,0 +1,31 @@
+import * as THREE from 'three';
+import { createMaterials } from './materials.js';
+import { createLighting } from './lighting.js';
+import { createEnvironment } from './environment.js';
+import { createShip } from './ship.js';
+import { createEffects } from './effects.js';
+import { createPostFX } from './postfx.js';
+
+export function buildScene(renderer, camera) {
+  const scene = new THREE.Scene();
+
+  const materials = createMaterials();
+  const lighting = createLighting(scene, renderer);
+  const environment = createEnvironment(scene);
+  const shipData = createShip(materials);
+  scene.add(shipData.group);
+
+  const effects = createEffects(scene, shipData);
+  const postfx = createPostFX(renderer, scene, camera);
+
+  return {
+    scene,
+    shipGroup: shipData.group,
+    lighting,
+    postfx,
+    update(dt, elapsed) {
+      environment.update(dt, elapsed);
+      effects.update(dt, elapsed);
+    },
+  };
+}
