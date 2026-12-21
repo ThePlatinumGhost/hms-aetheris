@@ -34,9 +34,16 @@ export function createLighting(scene, renderer) {
   rimLight.position.set(-16, 6, -18);
   scene.add(rimLight);
 
+  // Golden planet-direction key/rim light: lights asteroids and the ship's
+  // far side from the ringed planet's direction (planet at -38, 7.5, -48),
+  // so distant rocks rim-light instead of reading as black blobs.
+  const planetRimLight = new THREE.DirectionalLight(0xffc98a, 1.15);
+  planetRimLight.position.set(-30, 6, -38);
+  scene.add(planetRimLight);
+
   // Subtle warm-vs-cool ambient fill
   const hemiLight = new THREE.HemisphereLight(0x88b4e8, 0x2a1d14, 0.55);
   scene.add(hemiLight);
 
-  return { keyLight, rimLight, hemiLight };
+  return { keyLight, rimLight, hemiLight, planetRimLight };
 }

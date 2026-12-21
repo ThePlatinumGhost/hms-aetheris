@@ -468,65 +468,244 @@ function createDust() {
   return points;
 }
 
-function makeAsteroidTexture() {
-  const rand = makeRand(60606);
-  const S = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = S;
-  canvas.height = S;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#6b5a48';
-  ctx.fillRect(0, 0, S, S);
-  for (let i = 0; i < 2600; i++) {
-    const x = rand() * S;
-    const y = rand() * S;
-    const r = 1 + rand() * 4;
-    const shade = 70 + Math.floor(rand() * 90);
-    ctx.fillStyle = `rgba(${shade}, ${shade - 12}, ${shade - 28}, 0.5)`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
+/* ------------------------------------------------------------------ */
+/*  Asteroids — faceted fractured rocks with crater/strata PBR         */
+/* ------------------------------------------------------------------ */
+// Deterministic 3D value noise (function of position only, so duplicate
+// vertices of the non-indexed icosahedron displace identically — no cracks).
+function hash3(x, y, z) {
+  const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
+  return h - Math.floor(h);
+}
+
+function valueNoise3(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf);
+  const v = yf * yf * (3 - 2 * yf);
+  const w = zf * zf * (3 - 2 * zf);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const c000 = hash3(xi, yi, zi), c100 = hash3(xi + 1, yi, zi);
+  const c010 = hash3(xi, yi + 1, zi), c110 = hash3(xi + 1, yi + 1, zi);
+  const c001 = hash3(xi, yi, zi + 1), c101 = hash3(xi + 1, yi, zi + 1);
+  const c011 = hash3(xi, yi + 1, zi + 1), c111 = hash3(xi + 1, yi + 1, zi + 1);
+  return lerp(
+    lerp(lerp(c000, c100, u), lerp(c010, c110, u), v),
+    lerp(lerp(c001, c101, u), lerp(c011, c111, u), v),
+    w
+  );
+}
+
+function fbm3(x, y, z, octaves) {
+  let sum = 0, amp = 0.5, norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    sum += amp * valueNoise3(x, y, z);
+    norm += amp;
+    x = x * 2.03 + 11.3; y = y * 2.03 + 7.7; z = z * 2.03 + 5.1;
+    amp *= 0.5;
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return sum / norm;
+}
+
+function makeAsteroidMaps() {
+  const rand = makeRand(60606);
+  const S = 512;
+
+  // ---- Albedo: strata bands, cratered rims, angular fractures, speckle ----
+  const albedo = document.createElement('canvas');
+  albedo.width = S; albedo.height = S;
+  const ctx = albedo.getContext('2d');
+  ctx.fillStyle = '#6e5b47';
+  ctx.fillRect(0, 0, S, S);
+  const strata = ['#7a654e', '#5d4c3c', '#8a7156', '#4e4238', '#75604a', '#6a5a4c'];
+  let y = 0;
+  while (y < S) {
+    const h = 14 + rand() * 34;
+    const phase = rand() * Math.PI * 2;
+    ctx.fillStyle = strata[Math.floor(rand() * strata.length)];
+    ctx.globalAlpha = 0.35 + rand() * 0.3;
+    ctx.beginPath();
+    for (let x = 0; x <= S; x += 16) {
+      const yy = y + Math.sin(x * 0.02 + phase) * 6 + Math.sin(x * 0.05 + phase * 2) * 3;
+      if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+    }
+    for (let x = S; x >= 0; x -= 16) {
+      const yy = y + h + Math.sin(x * 0.02 + phase) * 6 + Math.sin(x * 0.05 + phase * 2) * 3;
+      ctx.lineTo(x, yy);
+    }
+    ctx.closePath();
+    ctx.fill();
+    y += h * 0.8;
+  }
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < 120; i++) {
+    const cx = rand() * S, cy = rand() * S, r = 4 + rand() * 22;
+    const g = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r);
+    g.addColorStop(0, 'rgba(30,24,18,0.75)');
+    g.addColorStop(0.7, 'rgba(52,42,32,0.55)');
+    g.addColorStop(1, 'rgba(52,42,32,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(214,188,150,0.65)'; // lit upper rim
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.92, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+    ctx.strokeStyle = 'rgba(20,15,10,0.6)'; // dark lower rim
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.92, Math.PI * 0.05, Math.PI * 0.95); ctx.stroke();
+  }
+  for (let i = 0; i < 26; i++) { // angular fracture lines
+    let x = rand() * S, yy = rand() * S;
+    const pts = [[x, yy]];
+    const segs = 3 + Math.floor(rand() * 4);
+    for (let s = 0; s < segs; s++) {
+      x += (rand() - 0.5) * 90; yy += (rand() - 0.5) * 90;
+      pts.push([x, yy]);
+    }
+    ctx.strokeStyle = 'rgba(18,13,9,0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0], pts[s][1]);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(220,196,160,0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pts[0][0] + 2, pts[0][1] + 2);
+    for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0] + 2, pts[s][1] + 2);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 6000; i++) {
+    const shade = 60 + Math.floor(rand() * 140);
+    ctx.fillStyle = `rgba(${shade}, ${shade - 10}, ${shade - 24}, 0.5)`;
+    ctx.fillRect(rand() * S, rand() * S, 1.5, 1.5);
+  }
+
+  // ---- Bump: strata relief, crater bowls with raised rims, speckle ----
+  const bump = document.createElement('canvas');
+  bump.width = S; bump.height = S;
+  const bctx = bump.getContext('2d');
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, S, S);
+  let by = 0;
+  while (by < S) {
+    const h = 14 + rand() * 34;
+    const shade = 100 + Math.floor(rand() * 60);
+    bctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+    bctx.globalAlpha = 0.5;
+    bctx.fillRect(0, by, S, h);
+    by += h * 0.85;
+  }
+  bctx.globalAlpha = 1;
+  for (let i = 0; i < 120; i++) {
+    const cx = rand() * S, cy = rand() * S, r = 4 + rand() * 22;
+    bctx.fillStyle = 'rgba(40,40,40,0.9)';
+    bctx.beginPath(); bctx.arc(cx, cy, r * 0.8, 0, Math.PI * 2); bctx.fill();
+    bctx.strokeStyle = 'rgba(230,230,230,0.9)';
+    bctx.lineWidth = 3;
+    bctx.beginPath(); bctx.arc(cx, cy, r * 0.9, 0, Math.PI * 2); bctx.stroke();
+  }
+  for (let i = 0; i < 4000; i++) {
+    const shade = 70 + Math.floor(rand() * 120);
+    bctx.fillStyle = `rgba(${shade},${shade},${shade},0.5)`;
+    bctx.fillRect(rand() * S, rand() * S, 1.5, 1.5);
+  }
+
+  const map = new THREE.CanvasTexture(albedo);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const bumpMap = new THREE.CanvasTexture(bump);
+  bumpMap.anisotropy = 4;
+  return { map, bumpMap };
+}
+
+function makeFracturedRock(radius, detail, seed) {
+  const geo = new THREE.IcosahedronGeometry(radius, detail);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  // Position-hash FBM displacement: strong bulk + sharp protruding facets.
+  for (let k = 0; k < pos.count; k++) {
+    v.fromBufferAttribute(pos, k);
+    const dir = v.clone().normalize();
+    const bulk = fbm3(dir.x * 1.5 + seed * 7.31, dir.y * 1.5 + seed * 3.17, dir.z * 1.5 + seed * 5.53, 4);
+    const facet = fbm3(dir.x * 4.3 + seed * 13.7, dir.y * 4.3 + seed * 9.1, dir.z * 4.3 + seed * 11.3, 3);
+    let radial = 1 + (bulk - 0.5) * 1.05 + (facet - 0.5) * 0.42;
+    if (facet > 0.72) radial += (facet - 0.72) * 1.9; // sharp cleavage spikes
+    radial = Math.max(radial, 0.52);
+    v.copy(dir).multiplyScalar(radius * radial);
+    pos.setXYZ(k, v.x, v.y, v.z);
+  }
+  // Per-face warm/cool/dark tint so each facet reads as a distinct crystal.
+  const colors = new Float32Array(pos.count * 3);
+  const cWarm = new THREE.Color(0.72, 0.60, 0.47);
+  const cCool = new THREE.Color(0.55, 0.58, 0.64);
+  const cDark = new THREE.Color(0.38, 0.34, 0.30);
+  const tmp = new THREE.Color();
+  for (let f = 0; f < pos.count; f += 3) {
+    const cx = (pos.getX(f) + pos.getX(f + 1) + pos.getX(f + 2)) / 3;
+    const cy = (pos.getY(f) + pos.getY(f + 1) + pos.getY(f + 2)) / 3;
+    const cz = (pos.getZ(f) + pos.getZ(f + 1) + pos.getZ(f + 2)) / 3;
+    const t1 = fbm3(cx * 1.4 + seed * 21.7, cy * 1.4 + seed * 4.3, cz * 1.4 + seed * 8.9, 2);
+    const t2 = fbm3(cx * 3.1 + seed * 6.1, cy * 3.1 + seed * 12.3, cz * 3.1 + seed * 2.7, 2);
+    tmp.copy(cWarm).lerp(cCool, THREE.MathUtils.clamp((t1 - 0.35) * 1.6, 0, 1));
+    tmp.lerp(cDark, THREE.MathUtils.clamp((0.5 - t2) * 1.4, 0, 0.6));
+    const b = 0.78 + t2 * 0.45;
+    for (let j = 0; j < 3; j++) {
+      colors[(f + j) * 3] = tmp.r * b;
+      colors[(f + j) * 3 + 1] = tmp.g * b;
+      colors[(f + j) * 3 + 2] = tmp.b * b;
+    }
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
 }
 
 function createAsteroids() {
   const rand = makeRand(555);
-  const tex = makeAsteroidTexture();
+  const { map, bumpMap } = makeAsteroidMaps();
   const mat = new THREE.MeshStandardMaterial({
-    map: tex,
-    color: 0xbfae9a,
-    roughness: 1.0,
-    metalness: 0.08,
+    map,
+    bumpMap,
+    bumpScale: 0.7,
+    vertexColors: true,
+    color: 0xffffff,
+    roughness: 0.97,
+    metalness: 0.0,
     flatShading: true,
+    envMapIntensity: 0.35,
   });
-  const rocks = [];
-  for (let i = 0; i < 18; i++) {
-    const r = 0.8 + rand() * 2.6;
-    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat);
-    const dist = 20 + rand() * 34;
-    const theta = rand() * Math.PI * 2;
-    const phi = Math.acos(2 * rand() - 1);
-    mesh.position.set(
-      dist * Math.sin(phi) * Math.cos(theta),
-      dist * Math.cos(phi) * 0.8,
-      dist * Math.sin(phi) * Math.sin(theta)
-    );
-    // Deform vertices for a craggy, irregular rock silhouette
-    const pos = mesh.geometry.attributes.position;
-    const v = new THREE.Vector3();
-    for (let k = 0; k < pos.count; k++) {
-      v.fromBufferAttribute(pos, k);
-      const n = 1 + (rand() - 0.5) * 0.45;
-      v.multiplyScalar(n);
-      pos.setXYZ(k, v.x, v.y, v.z);
+  // Keep the planet's sightline (hero backdrop) clear of rock occluders.
+  const planetDir = new THREE.Vector3(-38, 7.5, -48).normalize();
+  const place = (mesh, minDist, maxDist) => {
+    for (let attempt = 0; attempt < 24; attempt++) {
+      const dist = minDist + rand() * (maxDist - minDist);
+      const theta = rand() * Math.PI * 2;
+      const phi = Math.acos(2 * rand() - 1);
+      const dir = new THREE.Vector3(
+        Math.sin(phi) * Math.cos(theta),
+        Math.cos(phi) * 0.85,
+        Math.sin(phi) * Math.sin(theta)
+      ).normalize();
+      if (dir.dot(planetDir) > 0.55) continue;
+      mesh.position.copy(dir.multiplyScalar(dist));
+      return;
     }
-    mesh.geometry.computeVertexNormals();
-    mesh.scale.set(1 + rand() * 0.7, 0.65 + rand() * 0.5, 1 + rand() * 0.7);
+    mesh.position.set(30, 8, 20);
+  };
+  const rocks = [];
+  for (let i = 0; i < 16; i++) { // large fractured boulders
+    const r = 1.2 + rand() * 2.2;
+    const mesh = new THREE.Mesh(makeFracturedRock(r, 2, 100 + i * 17.3), mat);
+    place(mesh, 20, 48);
+    mesh.scale.set(1.5 + rand() * 0.9, 0.7 + rand() * 0.5, 1.0 + rand() * 0.6);
     mesh.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
     mesh.userData.spin = new THREE.Vector3((rand() - 0.5) * 0.22, (rand() - 0.5) * 0.28, (rand() - 0.5) * 0.22);
+    rocks.push(mesh);
+  }
+  for (let i = 0; i < 6; i++) { // smaller foreground shards for depth
+    const r = 0.35 + rand() * 0.45;
+    const mesh = new THREE.Mesh(makeFracturedRock(r, 1, 500 + i * 23.7), mat);
+    place(mesh, 13, 20);
+    mesh.scale.set(1.4 + rand() * 0.8, 0.7 + rand() * 0.4, 1.0 + rand() * 0.5);
+    mesh.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
+    mesh.userData.spin = new THREE.Vector3((rand() - 0.5) * 0.3, (rand() - 0.5) * 0.35, (rand() - 0.5) * 0.3);
     rocks.push(mesh);
   }
   return rocks;
