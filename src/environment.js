@@ -94,8 +94,8 @@ function createNebulaSky() {
         col = mix(col, gold, smoothstep(0.62, 0.95, q.y + detail * 0.2) * 0.5);
         col = mix(col, rust, smoothstep(0.55, 0.92, density * 0.85 + detail * 0.35) * 0.38);
 
-        // Faint cyan galactic rift band
-        float rift = pow(max(0.0, 1.0 - abs(d.y + 0.18 * sin(d.x * 2.0 + 1.0))), 7.0);
+        // Faint cyan galactic rift band (guard pow base > 0 to avoid NaN in bloom)
+        float rift = pow(max(1e-4, 1.0 - abs(d.y + 0.18 * sin(d.x * 2.0 + 1.0))), 7.0);
         col += vec3(0.10, 0.45, 0.55) * rift * 0.10;
 
         col *= 0.85 + 0.35 * density;
@@ -370,7 +370,9 @@ function createPlanet() {
         uniform vec3 uColor;
         varying vec3 vNormal;
         void main() {
-          float intensity = pow(max(0.0, 0.62 - dot(normalize(vNormal), vec3(0.0, 0.0, 1.0))), 2.4);
+          vec3 n = vNormal / max(length(vNormal), 1e-4);
+          float fresnel = max(1e-4, 0.62 - dot(n, vec3(0.0, 0.0, 1.0)));
+          float intensity = pow(fresnel, 2.4);
           gl_FragColor = vec4(uColor, 1.0) * intensity * 0.85;
         }
       `,

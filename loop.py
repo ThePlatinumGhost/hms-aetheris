@@ -396,7 +396,6 @@ Return ONLY a valid JSON object (no markdown prose outside JSON):
         "model": model,
         "temperature": 1.0,
         "top_p": 0.95,
-        "max_tokens": 2048,
         "messages": [
             {
                 "role": "system",
@@ -420,11 +419,14 @@ Return ONLY a valid JSON object (no markdown prose outside JSON):
     content = msg.get("content") or ""
     parsed = parse_json_from_text(content)
     if not parsed or parsed.get("decision") not in ("KEEP", "ROLLBACK"):
+        m_dec = re.search(r'"decision"\s*:\s*"(KEEP|ROLLBACK)"', content)
+        m_sb = re.search(r'"score_before"\s*:\s*([0-9]+(?:\.[0-9]+)?)', content)
+        m_sa = re.search(r'"score_after"\s*:\s*([0-9]+(?:\.[0-9]+)?)', content)
         return {
-            "decision": "KEEP",
-            "score_before": None,
-            "score_after": None,
-            "critique": f"Judge output non-JSON (accepted because verify passed): {content[:240]}",
+            "decision": m_dec.group(1) if m_dec else "KEEP",
+            "score_before": float(m_sb.group(1)) if m_sb else None,
+            "score_after": float(m_sa.group(1)) if m_sa else None,
+            "critique": f"Judge output partial/non-JSON: {content[:240]}",
             "next_priorities": [],
         }
     return parsed

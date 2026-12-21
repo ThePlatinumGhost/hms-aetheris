@@ -33,14 +33,16 @@ const plumeFrag = /* glsl */ `
   varying vec3 vViewDir;
   varying float vT;
   void main() {
-    float axial = pow(1.0 - vT, 1.5);
+    float axial = pow(max(1.0 - vT, 1e-4), 1.5);
     float bands = 0.72 + 0.28 * sin(vT * 34.0 - uTime * 16.0
       + sin(vT * 12.0 - uTime * 9.0) * 1.5);
     float flick = 0.85 + 0.15 * sin(uTime * 22.0 + uSeed * 7.0);
-    // Soft silhouette: fade where the cone surface turns away from camera.
-    float rim = abs(dot(normalize(vNormal), normalize(vViewDir)));
+    // Soft silhouette: safe normalize to prevent NaN pixels in HDR bloom.
+    vec3 n = vNormal / max(length(vNormal), 1e-4);
+    vec3 v = vViewDir / max(length(vViewDir), 1e-4);
+    float rim = abs(dot(n, v));
     float edge = smoothstep(0.0, 0.45, rim);
-    float alpha = axial * bands * flick * edge * uIntensity;
+    float alpha = clamp(axial * bands * flick * edge * uIntensity, 0.0, 1.0);
     gl_FragColor = vec4(uColor, alpha);
   }
 `;
