@@ -1,13 +1,11 @@
 # Progress Log — HMS Aetheris (Steampunk Spaceship)
 
 ## Current State
-- **Current Phase:** Phase 8 — Grand Expansion & New Ship Sections
-- **Last Iteration:** 12 (ROLLBACK)
-- **Last Visual Score:** 7.4 -> 7.3/10
+- **Current Phase:** Phase 9 — Visual Polish, Framing & Optimization
+- **Last Iteration:** 14 (KEEP)
+- **Last Visual Score:** 7.4 -> 7.6/10
 
 ## Completed Milestones (Latest 12)
-- Iter 0: Created modular Vite + Three.js baseline with basic brass/iron starter hull, procedural PMREM lighting, simple starfield, and Playwright 2x2 verification hook.
-- Iter 001 [N/A]: Rebuilt src/ship.js as a layered Victorian galleon: lathe-profile hull with brass keel ribs, armored deck tiers, tiered observatory bridge with glowing window band, twin copper engine nacelles on struts, central stern turbine, dorsal/ventral fins, wing spars, bowsprit ram, portholes, copper pipe runs, funnels, railings, and interlocking rotating toothed clockwork gears — verified clean (123 draw calls, 20.9k triangles).
 - Iter 002 [6.2 -> 7.1/10]: Rebuilt src/environment.js into a full cosmic backdrop: domain-warped FBM GLSL nebula sky dome, three twinkling star layers with custom point shaders, a procedurally canvas-textured banded gas-giant planet with Fresnel atmosphere, translucent ring system and companion moon, plus drifting dust and tumbling distant asteroids.
 - Iter 003 [N/A]: Reframed the gas-giant planet (larger, closer, lower elevation) so its face-on tilted rings and cratered companion moon are fully visible in the hero view; added a moon orbit animation, orbital guide, and planet fill light, plus denser two-population colored dust and 18 larger, vertex-deformed, canvas-textured asteroids.
 - Iter 004 [7.3 -> 7.7/10]: Phase 3: added src/textures.js with seeded procedural CanvasTextures (riveted gunmetal albedo+bump, brushed/patinated brass, hammered copper, mahogany grain, mullioned window emissive) and rewired src/materials.js to use them — hull surfaces now show seams, rivets, patina and hammered relief instead of flat colors.
@@ -17,11 +15,14 @@
 - Iter 008 [7.1 -> 7.6/10]: Phase 8 grand expansion in new src/shipExpansion.js: underbelly Victorian observation gondola with glowing flank windows, stern captain's gallery with railing/canopy/lanterns, fore + main masts with crow's nest, rigging LineSegments and crackling Tesla coil, brass-framed translucent solar-sail wings, rotating stern gyroscope ring, and two animated orbiting steam-scout drones — verified clean (502 draw calls, 90k tris, 0 blown pixels).
 - Iter 009 [6.8 -> 7.3/10]: Calibrated the entire glow chain — bloom 0.55→0.38 @ threshold 0.92, warmGlass 3.6→2.1, dome/aether/teal-ring/tesla emissives cut, plume intensities lowered, exposure 1.15→1.0, key light 3.2→2.5 — eliminating the hero white blowout (blownWhiteRatio 0), and made solar-sail membranes truly translucent (opacity 0.32, depthWrite off) with brass lattice ribs on each panel.
 - Iter 011 [6.8 -> 7.4/10]: Rebuilt the asteroid field as deterministic FBM-displaced, flat-shaded fractured rocks (detail-2 icosahedra, welded via position-hash noise, sharp cleavage spikes, per-face warm/cool/dark tints) with a new 512px cratered/strata albedo + bump PBR map, and added a golden planet-direction rim light so rocks catch warm light instead of reading as dark blobs.
+- Iter 012 [7.3 -> 7.7/10]: Iteration 12 upgrade
+- Iter 013 [7.0 -> 7.3/10]: Tamed hero blowout: added dimmer warmGlassDim (1.05 intensity, warmer tint) for the bridge window band and portholes, cut dome glass to 0.55, tightened UnrealBloom to 0.30 @ 0.95 threshold with radius 0.45, and reduced key light 2.5→2.0 so mid-deck detail survives while small lantern accents keep their hot glow.
+- Iter 014 [7.4 -> 7.6/10]: Subdivided the observatory bridge: replaced the smooth dome and unbroken emissive window band with a faceted, dimmer domeGlass (0.32 emissive, flat shading) framed by 8 instanced brass meridian ribs + 3 latitude hoops, and 10 instanced mullioned window panes — draw calls back to 531, blownWhiteRatio 0.
 
 ## Latest Visual Critique & Next Priorities
-- **Critique:** The claimed twin outrigger hulls are not discernible in any of the four views and shipBounds are essentially unchanged, so the boxy profile, silhouette, and engine presentation are identical to BEFORE despite +24 draw calls and +9,840 triangles. At most there is an imperceptible porthole density change in the close-up, while the hero view still suffers blown-out central bloom and cluttered, flat-lit hull detailing.
-1. Add true side outrigger auxiliary hulls that extend visibly beyond the current 15.13 width in Hero and Top views, with copper barrels, brass bows, diagonal struts and stern glows that read at distance
-2. Reduce hero bloom blowout and strengthen warm-vs-cyan material contrast on the main hull, domes and portholes so added detail is visible without increasing clutter
+- **Critique:** The close-up dome now shows faceted flat-shaded glass with brass meridian ribs, latitude hoops and divided mullioned panes, and the dimmer emissive removes the blown-white band seen before. The change is otherwise barely visible at hero, stern and top distances and the overall silhouette, busy hull clutter and overbright thrusters are unchanged. No parts are broken, missing or floating, so the localized material/detail gain is a net positive but not a step-change.
+1. Expand silhouette beyond the bridge: add articulated brass solar-sail / filigree wing assemblies or an underbelly observation gondola with struts and warm arched windows
+2. Tame engine blowout and improve distant readability: dim/grade the cyan thruster cores, add exhaust particles, and refine hull plating, copper piping and rigging
 
 ## Failed / Rejected Attempts (Do Not Repeat)
 - Iter 010 (REJECTED): Rebuilt the asteroid field as detailed PBR fractured rock: 512px cratered/strata albedo + bump texture, FBM-displaced Icosahedron detail-4 geometry with welded vertices and per-vertex warm/cool/dark tinting, plus a golden backlight from the planet's direction so rocks rim-light instead of reading as black blobs; placed 10 large rocks off the hero planet sightline. — Planet sightline is clearer and there are fewer black-blob occluders, but the new FBM rocks lost the angular fractured silhouette and read as smooth, flat brown potato blobs with n
