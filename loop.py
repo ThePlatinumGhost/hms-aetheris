@@ -19,6 +19,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -56,10 +57,10 @@ def handle_sigint(_signum, _frame):
     global STOP_REQUESTED
     if not STOP_REQUESTED:
         STOP_REQUESTED = True
-        print("\n[STOP] Ctrl+C ricevuto: termino in modo sicuro al termine del passo corrente...")
+        print("\n[STOP] Ctrl+C ricevuto: annullo il passo in corso e chiudo in modo pulito...", flush=True)
     else:
-        print("\n[STOP] Interruzione forzata.")
-        sys.exit(130)
+        print("\n[STOP] Interruzione immediata.", flush=True)
+        os._exit(130)
 
 
 signal.signal(signal.SIGINT, handle_sigint)
@@ -141,19 +142,45 @@ def encode_image_data_url(img_path: Path) -> str:
     return f"data:image/png;base64,{b64}"
 
 
-def http_json(url: str, payload: dict | None = None, timeout: int = 360) -> dict:
+def http_json(url: str, payload: dict | None = None, timeout: int = 900) -> dict:
+    """HTTP JSON call executed on a daemon thread so Ctrl+C interrupts within ~0.3s on Windows."""
     headers = {"Content-Type": "application/json", "Authorization": "Bearer local-bionic"}
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     req = urllib.request.Request(url, data=data, headers=headers, method="POST" if data else "GET")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read().decode("utf-8", errors="replace")
-            return json.loads(raw)
-    except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"HTTP {e.code} da {url}: {body[:500]}") from e
-    except urllib.error.URLError as e:
-        raise RuntimeError(f"Impossibile connettersi a {url}: {e.reason}") from e
+
+    box: dict = {"result": None, "error": None}
+
+    def _worker():
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+                box["result"] = json.loads(raw)
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", errors="replace")
+            box["error"] = RuntimeError(f"HTTP {e.code} da {url}: {body[:500]}")
+        except urllib.error.URLError as e:
+            box["error"] = RuntimeError(f"Impossibile connettersi a {url}: {e.reason}")
+        except Exception as e:
+            box["error"] = e
+
+    t = threading.Thread(target=_worker, daemon=True)
+    started = time.time()
+    next_heartbeat = started + 60.0
+    t.start()
+
+    while t.is_alive():
+        if STOP_REQUESTED:
+            raise KeyboardInterrupt("Interrotto dall'utente con Ctrl+C")
+        now = time.time()
+        if payload is not None and now >= next_heartbeat:
+            elapsed = int(now - started)
+            log(f"    ... in attesa risposta Bionic ({elapsed}s / {timeout}s) [Ctrl+C per fermare]")
+            next_heartbeat = now + 60.0
+        t.join(timeout=0.3)
+
+    if box["error"] is not None:
+        raise box["error"]
+    return box["result"]
 
 
 def detect_model(base_url: str, requested_model: str) -> str:
@@ -196,6 +223,22 @@ def list_project_files() -> list[str]:
             if p.is_file():
                 files.append(p.relative_to(ROOT).as_posix())
     return files
+
+
+def list_project_files_summary() -> list[str]:
+    """Compact map (path, line count, exported symbols) so the model reads only what it needs."""
+    summary = []
+    for rel in list_project_files():
+        p = ROOT / rel
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+            n_lines = len(text.splitlines())
+            exports = re.findall(r"export\s+(?:async\s+)?(?:function|const|class)\s+([A-Za-z0-9_]+)", text)
+            exp_str = f" | exports: {', '.join(exports[:6])}" if exports else ""
+            summary.append(f"{rel} ({n_lines} lines{exp_str})")
+        except Exception:
+            summary.append(rel)
+    return summary
 
 
 TOOLS_SCHEMA = [
@@ -523,16 +566,18 @@ def run_single_iteration(
     """Runs one fresh-context iteration. Returns (kept, latest_metrics)."""
     spec_text = SPEC_FILE.read_text(encoding="utf-8")
     progress_text = PROGRESS_FILE.read_text(encoding="utf-8")
-    files = list_project_files()
+    file_map = list_project_files_summary()
 
     system_prompt = (
         "You are an expert Three.js 3D artist, graphics programmer, and shader engineer working "
         "autonomously in a multi-hour loop to craft a breathtaking Steampunk Sci-Fi Spaceship.\n"
         "Rules:\n"
         "- Make ONE focused, high-impact visual or technical upgrade per iteration.\n"
-        "- Read only the relevant files before editing; prefer patch_file for small changes and write_file for major module upgrades or new helper modules under src/.\n"
+        "- STAY FAST & LEAN: read ONLY the 1-2 files you actually need (use start_line/end_line on files > 250 lines). NEVER read 5+ unrelated files!\n"
+        "- For big new ship expansions or features, create a clean new module under src/ (< 300 lines) and wire it into src/scene.js or src/ship.js with a small patch_file instead of rewriting giant existing files.\n"
         "- NEVER use external URLs/CDNs/image links. Everything must be 100% procedural.\n"
         "- NEVER break window.__VERIFY__ in src/main.js.\n"
+        "- Avoid GLSL NaNs: always use pow(max(x, 1e-4), y) and guard length() before normalize().\n"
         "- After editing, ALWAYS call run_verify. If errors occur, fix them cleanly and re-run run_verify.\n"
         "- Once run_verify returns ok=true, call finish_iteration immediately with a clear summary.\n"
         "- Keep responses concise and action-oriented."
@@ -540,12 +585,12 @@ def run_single_iteration(
 
     user_intro = (
         f"=== ITERATION {iter_num:03d} ===\n"
-        f"Project files: {json.dumps(files)}\n"
+        f"Project files map:\n" + "\n".join(f"  - {line}" for line in file_map) + "\n\n"
         f"Current render metrics: {json.dumps(baseline_metrics)}\n\n"
         f"--- SPEC.md ---\n{spec_text}\n\n"
         f"--- PROGRESS.md ---\n{progress_text}\n\n"
         "Attached is the current 2x2 render (1. Hero 3/4, 2. Stern/Engines, 3. Detail Close-Up, 4. Top Overview).\n"
-        "Study the image carefully, pick the single highest-impact improvement for the current phase, implement it, verify it with run_verify, and call finish_iteration."
+        "Study the image carefully, pick ONE high-impact improvement, read only the 1-2 files needed, implement it, verify with run_verify, and call finish_iteration."
     )
 
     messages = [
@@ -581,6 +626,8 @@ def run_single_iteration(
 
         resp = http_json(f"{base_url.rstrip('/')}/chat/completions", payload=payload, timeout=timeout)
         usage = resp.get("usage") or {}
+        prompt_tok = usage.get("prompt_tokens", 0)
+        comp_tok = usage.get("completion_tokens", 0)
         total_tok = usage.get("total_tokens", 0)
         msg = resp["choices"][0]["message"]
 
@@ -591,7 +638,10 @@ def run_single_iteration(
         messages.append(assistant_entry)
 
         tool_calls = msg.get("tool_calls") or []
-        log(f"  Step {step}/{max_steps} | tokens={total_tok} | tools={[tc['function']['name'] for tc in tool_calls]}")
+        log(
+            f"  Step {step}/{max_steps} | tok={total_tok} (in={prompt_tok}, out={comp_tok}) | "
+            f"tools={[tc['function']['name'] for tc in tool_calls]}"
+        )
 
         if not tool_calls:
             # Model replied with text only; nudge if verify hasn't succeeded yet
@@ -714,8 +764,8 @@ def main():
     parser.add_argument("--base-url", type=str, default="http://localhost:1235/v1", help="Bionic OpenAI-compatible base URL")
     parser.add_argument("--model", type=str, default="", help="Model ID (auto-detected if empty)")
     parser.add_argument("--max-steps", type=int, default=12, help="Max tool steps per iteration (default: 12)")
-    parser.add_argument("--max-ctx-tokens", type=int, default=46000, help="Soft context cap below 64k (default: 46000)")
-    parser.add_argument("--timeout", type=int, default=420, help="HTTP timeout per call in seconds (default: 420)")
+    parser.add_argument("--max-ctx-tokens", type=int, default=42000, help="Soft context cap below 64k (default: 42000)")
+    parser.add_argument("--timeout", type=int, default=900, help="HTTP timeout per call in seconds (default: 900 = 15 min)")
     parser.add_argument("--no-judge", action="store_true", help="Disable BEFORE/AFTER visual judge")
     args = parser.parse_args()
 
@@ -786,6 +836,10 @@ def main():
             total_count += 1
             if kept:
                 kept_count += 1
+        except KeyboardInterrupt:
+            log("  [STOP] Interruzione pulita -> ripristino file dell'iterazione in corso.")
+            rollback_working_tree()
+            break
         except Exception as e:
             log(f"  [ERRORE ITERAZIONE] {e}")
             rollback_working_tree()

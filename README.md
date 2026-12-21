@@ -21,8 +21,10 @@ Quando vedi che il primo giro funziona bene, lancia ad esempio 4 o 6 ore:
 ```powershell
 python loop.py --hours 6
 ```
-- Puoi fermarlo in qualsiasi momento con **`Ctrl+C`**: salverà comunque tutto ciò che ha già superato il controllo visivo.
+- Puoi fermarlo in qualsiasi momento con **`Ctrl+C`** (si ferma subito in ~0.3s anche durante una generazione, salvando tutti i giri già approvati).
+- Il timeout di default è **15 minuti** (`--timeout 900`) per gestire senza problemi anche moduli complessi. Per giri ancora più rapidi puoi abbassare `Reasoning Budget` in Bionic da `8192` a `4096`.
 - Ricordati di disattivare la sospensione automatica di Windows mentre gira.
+- Quando vuoi aggiornare il sito pubblico su GitHub Pages dopo nuovi giri: `git push`.
 
 ## Come vedere il risultato
 - **Nel browser dal vivo (interattivo):**
