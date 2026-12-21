@@ -56,14 +56,14 @@ export function createMaterials() {
     color: 0xffd9a0,
     emissive: 0xffa83e,
     emissiveMap: T.windowEmissive,
-    emissiveIntensity: 2.4,
+    emissiveIntensity: 3.6,
     metalness: 0.1,
     roughness: 0.18,
   });
 
   const aetherCore = new THREE.MeshStandardMaterial({
-    color: 0x8bf4ff,
-    emissive: 0x2fd8ff,
+    color: 0x1fd0f2,
+    emissive: 0x18b8e8,
     emissiveIntensity: 2.6,
     metalness: 0.0,
     roughness: 0.1,
