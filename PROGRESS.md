@@ -1,9 +1,9 @@
 # Progress Log — HMS Aetheris (Steampunk Spaceship)
 
 ## Current State
-- **Current Phase:** Phase 7 — Living Motion & Polish
+- **Current Phase:** Phase 8 — Grand Expansion & New Ship Sections
 - **Last Iteration:** 7 (KEEP)
-- **Last Visual Score:** N/A
+- **Last Visual Score:** 6.5 -> 7.2/10 (plus NaN bloom fix applied)
 
 ## Completed Milestones (Latest 12)
 - Iter 0: Created modular Vite + Three.js baseline with basic brass/iron starter hull, procedural PMREM lighting, simple starfield, and Playwright 2x2 verification hook.
@@ -16,9 +16,10 @@
 - Iter 007 [N/A]: Framed the blown-out bridge dome with dimmer domeGlass, brass mullion hoops, a tilted meridian ring and precessing gyroscopic astrolabe rings; dressed the bare decks with instanced rivets, lamp posts, copper tanks, mahogany crates and a port-side gear cluster.
 
 ## Latest Visual Critique & Next Priorities
-- **Critique:** Judge output non-JSON (accepted because verify passed): {"decision": "KEEP", "score_before": 6.5, "score_after": 7.2, "critique": "The detail close-up shows real improvement: copper tanks, lamp posts and deck dressing populate previously bare decks, and the dome is less of a pure blown-out blob 
-1. Inspect the 2x2 screenshot closely and address the weakest visual area according to SPEC.md.
-2. Enhance geometry silhouette, steampunk mechanical details, procedural PBR textures, lighting, or VFX.
+- **Critique:** Core hull, nebula, ringed planet, PBR textures, plumes, bloom, and deck details look strong (6.5 -> 7.2/10). User now explicitly wants bold architectural expansion — grow the ship larger and add major new sections, not just micro-tweaks!
+1. Add major new Steampunk architectural expansions in dedicated modules (e.g. articulated brass-framed solar sails/wings, underbelly Victorian observation gondola, stern captain's balcony, upper masts & rigging with copper Tesla coils, or rotating encircling gyroscope rings).
+2. Keep adding grand visual scale and silhouette drama (even escort steam-scout drones or side outriggers) while using InstancedMesh for repeated small parts so draw calls stay well under budget.
+3. Also consider adding a minimal interactive camera-preset HUD and tuning any over-bright bloom spots on the bridge dome.
 
 ## Failed / Rejected Attempts (Do Not Repeat)
 - (None yet)

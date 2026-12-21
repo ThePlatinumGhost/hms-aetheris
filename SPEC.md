@@ -4,7 +4,14 @@
 
 ## Artistic Direction
 - **Subject:** *HMS Aetheris* — an intricate Victorian/Steampunk deep-space galleon / dreadnought cruiser gliding through a dramatic cosmic nebula.
-- **Silhouette & Proportions:** Iconic, layered, asymmetric-yet-balanced hull combining a sleek armored brass-and-iron dirigible/frigate body, tiered aft observatory bridge with arched warm-lit glass windows, dorsal keel ribs, side copper pressure nacelles, articulated brass solar-sail fins or wing spars, prow ram/sensor spire, and massive stern aether-steam turbine engines.
+- **Silhouette & Proportions:** Iconic, layered, grand Victorian/Steampunk deep-space galleon / flagship dreadnought. **You are explicitly encouraged to expand, enlarge, and add bold new architectural sections to the ship** — don't feel constrained to only tweaking the initial hull! (`verify.mjs` automatically re-frames all 4 cameras using `shipBounds`, so making the ship larger, wider, taller, or multi-hulled works seamlessly.)
+- **Bold Expansion Ideas (pick freely across iterations):**
+  - Articulated brass-framed **solar sails** or multi-tiered filigree wing assemblies extending from the sides/dorsal spars
+  - An **underbelly keel gondola / Victorian observation gallery** slung beneath the hull with brass struts and warm arched windows
+  - A grand **stern captain's gallery / balcony** with curved railings, lanterns, and stained/amber glass
+  - Tall **dorsal masts, rigging cables, crow's nest, and crackling copper Tesla/aether coils**
+  - **Side outrigger auxiliary hulls**, hangar/docking bay alcoves, broadside brass turrets, or a **rotating concentric brass gyroscope/astrolabe ring** encircling part of the ship
+  - One or two tiny **steampunk scout drones / shuttle skiffs** flying in loose formation near the flagship!
 - **Materials & Palette:**
   - Burnished & aged brass (`#c89b45`, metallic with subtle roughness variation)
   - Hammered copper tubing & pressure vessels (`#b8633a`)
@@ -32,12 +39,14 @@ Work through these phases progressively. Focus on **ONE focused, high-impact vis
    - Rich 3-point + bounce space lighting (strong warm star key light casting crisp shadows, cool cyan nebula rim light, subtle engine bounce light on the hull), procedural studio/space PMREM environment map for realistic metallic reflections, carefully calibrated `EffectComposer` + `UnrealBloomPass` (subtle glow on portholes & thrusters, never washing out details or causing NaN artifacts).
 7. **Phase 7 — Living Motion & Polish (`src/effects.js`, `src/main.js`, `index.html`)**
    - Smooth mechanical life: interlocking gears spinning at mathematically matched ratios, rotating gyroscopic astrolabe rings, subtle engine heat shimmer/pulse, gentle majestic hull drift/roll, clean minimal Steampunk HUD with optional camera-view buttons (Hero, Bridge, Engines, Free Orbit) that stays unobtrusive.
-8. **Phase 8 — Audit, Detail Refinement & Optimization**
-   - Inspect all 4 angles closely for clipping, flat areas, dull materials, or awkward framing. Use `InstancedMesh` for repeated rivets/pipes/asteroids/particles to keep draw calls lean.
+8. **Phase 8 — Grand Expansion & New Ship Sections (`src/shipExpansion.js` or new modular files under `src/`)**
+   - Boldly expand the flagship beyond its initial silhouette: add major new assemblies (solar sails/wings, underbelly observation gondola, stern captain's balcony, upper masts & rigging, copper Tesla coils, broadside pods, or escort scout drones). Keep new additions in dedicated modules under `src/` so files stay clean and readable.
+9. **Phase 9 — Visual Polish, Framing & Optimization**
+   - Inspect all 4 angles closely for clipping, flat areas, dull materials, or awkward framing. Use `InstancedMesh` for repeated rivets/pipes/lamps/asteroids/particles to keep draw calls lean while preserving maximum visual richness.
 
 ## Strict Technical Rules
 - **100% Procedural & Offline:** Never load external URLs (no external HDRIs, textures, CDNs, or GLB links). Everything must be generated procedurally in Three.js / Canvas / GLSL.
 - **Modular Codebase:** Keep `src/` cleanly split into focused modules (`main.js`, `scene.js`, `ship.js`, `materials.js`, `lighting.js`, `environment.js`, `effects.js`, `postfx.js`, plus new helpers like `textures.js` or `shipDetails.js` as needed). Keep individual files reasonably concise (< ~450 lines).
 - **Preserve Verification Contract:** `window.__VERIFY__` in `src/main.js` MUST always remain intact (`setCamera`, `advanceTime`, `getMetrics`) so automated Playwright screenshots and metrics always work.
-- **Performance Guardrails:** Keep `drawCalls < 300` and `triangles < 500000`. Avoid NaN values in shaders (NEVER write `pow(0.0, y)` or `pow(max(0.0, x), y)` — always use `pow(max(x, 1e-4), y)` and guard `length()` before `normalize()` so `UnrealBloomPass` never creates black NaN squares!).
+- **Performance Guardrails:** Keep `drawCalls < 550` (use `InstancedMesh` for repeated rivets, lamps, gears, rigging, and small parts!) and `triangles < 600000`. Avoid NaN values in shaders (NEVER write `pow(0.0, y)` or `pow(max(0.0, x), y)` — always use `pow(max(x, 1e-4), y)` and guard `length()` before `normalize()` so `UnrealBloomPass` never creates black NaN squares!).
 - **No Regressions:** Every change must build cleanly (`npm run build`), produce zero console/WebGL errors, and visibly improve the 2x2 verification render.

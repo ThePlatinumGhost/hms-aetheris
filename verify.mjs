@@ -286,11 +286,11 @@ async function main() {
         `Render looks overexposed/NaN-blown-out (blownWhiteRatio=${stitchResult.pixelStats.blownWhiteRatio}).`
       );
     }
-    if (metrics.drawCalls > 350) {
-      report.errors.push(`Too many draw calls (${metrics.drawCalls} > 350). Use InstancedMesh or merge geometries.`);
+    if (metrics.drawCalls > 650) {
+      report.errors.push(`Too many draw calls (${metrics.drawCalls} > 650). Use InstancedMesh or merge geometries.`);
     }
-    if (metrics.triangles > 600000) {
-      report.errors.push(`Too many triangles (${metrics.triangles} > 600000).`);
+    if (metrics.triangles > 750000) {
+      report.errors.push(`Too many triangles (${metrics.triangles} > 750000).`);
     }
 
     report.ok = report.errors.length === 0;
