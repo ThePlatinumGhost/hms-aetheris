@@ -306,12 +306,40 @@ function makeRingTexture() {
   return tex;
 }
 
+function makeMoonTexture() {
+  const rand = makeRand(31337);
+  const S = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#a8adb8';
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 120; i++) {
+    const x = rand() * S;
+    const y = rand() * S;
+    const r = 2 + rand() * 12;
+    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+    g.addColorStop(0, 'rgba(230,235,240,0.7)');
+    g.addColorStop(0.7, 'rgba(140,148,160,0.55)');
+    g.addColorStop(1, 'rgba(90,96,106,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createPlanet() {
   const group = new THREE.Group();
-  group.position.set(-46, 14, -62);
-  group.rotation.z = 0.28;
+  // Framed inside the hero FOV: lower elevation, closer, upper-left behind the bow.
+  group.position.set(-38, 7.5, -48);
+  group.rotation.z = 0.35;
 
-  const R = 11;
+  const R = 13;
   const planet = new THREE.Mesh(
     new THREE.SphereGeometry(R, 48, 32),
     new THREE.MeshStandardMaterial({
@@ -350,29 +378,47 @@ function createPlanet() {
   );
   group.add(atmo);
 
-  // Translucent banded rings
+  // Translucent banded rings — tilted toward the hero camera so they read
+  // as a broad ellipse sweeping across the planet, not a hairline.
   const rings = new THREE.Mesh(
-    new THREE.RingGeometry(R * 1.45, R * 2.25, 96, 1),
+    new THREE.RingGeometry(R * 1.45, R * 2.3, 96, 1),
     new THREE.MeshBasicMaterial({
       map: makeRingTexture(),
       transparent: true,
       side: THREE.DoubleSide,
       depthWrite: false,
-      opacity: 0.9,
+      opacity: 0.92,
     })
   );
-  rings.rotation.x = -Math.PI / 2 + 0.32;
+  rings.rotation.x = -Math.PI / 2.6;
+  rings.rotation.y = 0.35;
   group.add(rings);
 
-  // Small companion moon
+  // Companion moon orbiting the planet (visible near side, in front of the rings)
+  const moonOrbit = new THREE.Group();
   const moon = new THREE.Mesh(
-    new THREE.SphereGeometry(1.7, 24, 16),
-    new THREE.MeshStandardMaterial({ color: 0x9aa2b0, roughness: 0.95, metalness: 0.05 })
+    new THREE.SphereGeometry(2.1, 28, 20),
+    new THREE.MeshStandardMaterial({ map: makeMoonTexture(), roughness: 0.95, metalness: 0.05 })
   );
-  moon.position.set(24, 9, -8);
-  group.add(moon);
+  moon.position.set(R * 2.35, 5.5, 7.5);
+  moonOrbit.add(moon);
+  group.add(moonOrbit);
 
-  return { group, planet, moon };
+  // Faint orbital guide ring for the moon
+  const orbitGuide = new THREE.Mesh(
+    new THREE.RingGeometry(R * 2.3, R * 2.32, 96, 1),
+    new THREE.MeshBasicMaterial({ color: 0x8899bb, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+  );
+  orbitGuide.rotation.x = Math.PI / 2.1;
+  orbitGuide.rotation.y = 0.2;
+  group.add(orbitGuide);
+
+  // Dim point light from the planet so the ship's backside picks up a cool fill
+  const planetLight = new THREE.PointLight(0x8fb8ff, 120, 60, 2);
+  planetLight.position.set(0, 0, 0);
+  group.add(planetLight);
+
+  return { group, planet, moon, moonOrbit };
 }
 
 /* ------------------------------------------------------------------ */
@@ -380,54 +426,105 @@ function createPlanet() {
 /* ------------------------------------------------------------------ */
 function createDust() {
   const rand = makeRand(2024);
-  const count = 420;
+  // Two populations: a dense near-field shell around the ship and a sparse far field
+  const count = 900;
   const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const palette = [
+    new THREE.Color(0xffe0b0), // warm amber
+    new THREE.Color(0x9fd8ff), // cool cyan
+    new THREE.Color(0xffffff), // neutral
+  ];
   for (let i = 0; i < count; i++) {
-    const r = 18 + rand() * 55;
+    const near = i < 620;
+    const r = near ? 12 + rand() * 22 : 34 + rand() * 46;
     const theta = rand() * Math.PI * 2;
     const phi = Math.acos(2 * rand() - 1);
     positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
     positions[i * 3 + 1] = r * Math.cos(phi);
     positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    const c = palette[Math.floor(rand() * palette.length)];
+    const b = 0.35 + rand() * 0.65;
+    colors[i * 3] = c.r * b;
+    colors[i * 3 + 1] = c.g * b;
+    colors[i * 3 + 2] = c.b * b;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   const mat = new THREE.PointsMaterial({
-    size: 0.14,
-    color: 0xffe0b0,
+    size: 0.2,
+    vertexColors: true,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.55,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+    sizeAttenuation: true,
   });
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
   return points;
 }
 
+function makeAsteroidTexture() {
+  const rand = makeRand(60606);
+  const S = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#6b5a48';
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2600; i++) {
+    const x = rand() * S;
+    const y = rand() * S;
+    const r = 1 + rand() * 4;
+    const shade = 70 + Math.floor(rand() * 90);
+    ctx.fillStyle = `rgba(${shade}, ${shade - 12}, ${shade - 28}, 0.5)`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createAsteroids() {
   const rand = makeRand(555);
+  const tex = makeAsteroidTexture();
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x5a4a3c,
+    map: tex,
+    color: 0xbfae9a,
     roughness: 1.0,
-    metalness: 0.05,
+    metalness: 0.08,
     flatShading: true,
   });
   const rocks = [];
-  for (let i = 0; i < 10; i++) {
-    const r = 0.5 + rand() * 1.6;
-    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat);
-    const dist = 30 + rand() * 22;
+  for (let i = 0; i < 18; i++) {
+    const r = 0.8 + rand() * 2.6;
+    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat);
+    const dist = 20 + rand() * 34;
     const theta = rand() * Math.PI * 2;
     const phi = Math.acos(2 * rand() - 1);
     mesh.position.set(
       dist * Math.sin(phi) * Math.cos(theta),
-      dist * Math.cos(phi) * 0.7,
+      dist * Math.cos(phi) * 0.8,
       dist * Math.sin(phi) * Math.sin(theta)
     );
-    mesh.scale.set(1 + rand() * 0.6, 0.7 + rand() * 0.5, 1 + rand() * 0.6);
+    // Deform vertices for a craggy, irregular rock silhouette
+    const pos = mesh.geometry.attributes.position;
+    const v = new THREE.Vector3();
+    for (let k = 0; k < pos.count; k++) {
+      v.fromBufferAttribute(pos, k);
+      const n = 1 + (rand() - 0.5) * 0.45;
+      v.multiplyScalar(n);
+      pos.setXYZ(k, v.x, v.y, v.z);
+    }
+    mesh.geometry.computeVertexNormals();
+    mesh.scale.set(1 + rand() * 0.7, 0.65 + rand() * 0.5, 1 + rand() * 0.7);
     mesh.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
-    mesh.userData.spin = new THREE.Vector3((rand() - 0.5) * 0.25, (rand() - 0.5) * 0.3, (rand() - 0.5) * 0.25);
+    mesh.userData.spin = new THREE.Vector3((rand() - 0.5) * 0.22, (rand() - 0.5) * 0.28, (rand() - 0.5) * 0.22);
     rocks.push(mesh);
   }
   return rocks;
@@ -448,7 +545,7 @@ export function createEnvironment(scene) {
   const layerC = createStarLayer({ count: 260, radius: 150, sizeMin: 3.0, sizeMax: 4.6, seed: 9001, speed: 3.0 });
   envGroup.add(layerA.points, layerB.points, layerC.points);
 
-  const { group: planetGroup, planet, moon } = createPlanet();
+  const { group: planetGroup, planet, moon, moonOrbit } = createPlanet();
   envGroup.add(planetGroup);
 
   const dust = createDust();
@@ -472,6 +569,7 @@ export function createEnvironment(scene) {
       dust.rotation.y += dt * 0.008;
       dust.rotation.x = Math.sin(elapsed * 0.05) * 0.04;
       planet.rotation.y += dt * 0.015;
+      moonOrbit.rotation.y += dt * 0.008;
       moon.rotation.y += dt * 0.03;
       for (const rock of asteroids) {
         rock.rotation.x += dt * rock.userData.spin.x;
