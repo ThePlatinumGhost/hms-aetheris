@@ -115,20 +115,48 @@ export function createShip(materials) {
   // ---- Tiered Victorian observatory bridge (forward-mid) ----
   add(cyl(1.25, 1.5, 0.4, 20), M.agedBrass, 0, 1.55, 0.6);
   add(cyl(1.12, 1.18, 0.7, 20), M.hullIron, 0, 2.05, 0.6);
-  add(cyl(1.22, 1.22, 0.34, 20), M.warmGlassDim, 0, 2.08, 0.6); // glowing window band
+  // Window band: 10 mullioned panes (glass inset between brass verticals)
+  // instanced, so the band reads as Victorian paned windows, not one
+  // unbroken emissive cylinder.
+  const bandPanes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.3, 0.1), M.warmGlassDim, 10);
+  const bandMullions = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.38, 0.1), M.brass, 10);
+  const bandDummy = new THREE.Object3D();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    bandDummy.position.set(Math.sin(a) * 1.16, 2.08, 0.6 + Math.cos(a) * 1.16);
+    bandDummy.rotation.set(0, a, 0); bandDummy.scale.set(1, 1, 1);
+    bandDummy.updateMatrix(); bandPanes.setMatrixAt(i, bandDummy.matrix);
+    const ma = a + Math.PI / 10;
+    bandDummy.position.set(Math.sin(ma) * 1.22, 2.08, 0.6 + Math.cos(ma) * 1.22);
+    bandDummy.rotation.set(0, ma, 0); bandDummy.updateMatrix();
+    bandMullions.setMatrixAt(i, bandDummy.matrix);
+  }
+  bandPanes.castShadow = false; bandMullions.castShadow = true;
+  ship.add(bandPanes, bandMullions);
   add(cyl(1.28, 1.28, 0.12, 20), M.brass, 0, 2.28, 0.6); // brass sill lip above band
   add(cyl(0.85, 0.95, 0.5, 18), M.brass, 0, 2.66, 0.6);
-  // Framed astrolabe dome: dim glass under brass mullion ribs + meridian ring
-  const dome = add(new THREE.SphereGeometry(0.82, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), M.domeGlass, 0, 2.9, 0.6);
+  // Framed astrolabe dome: faceted dim glass under 8 brass meridian ribs
+  // (instanced) + 3 latitude hoops, so the dome reads as a framed lantern.
+  const dome = add(new THREE.SphereGeometry(0.82, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.55), M.domeGlass, 0, 2.9, 0.6);
   dome.castShadow = false;
-  for (const a of [0.0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-    // Full hoop through the dome centre: top half frames the glass,
-    // bottom half stays hidden inside the brass drum below.
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.035, 6, 20), M.brass);
-    rib.position.set(0, 2.9, 0.6);
-    rib.rotation.y = a;
-    rib.castShadow = true;
-    ship.add(rib);
+  const ribGeo = new THREE.TorusGeometry(0.82, 0.045, 6, 14);
+  const domeRibs = new THREE.InstancedMesh(ribGeo, M.brass, 8);
+  const dummyR = new THREE.Object3D();
+  for (let i = 0; i < 8; i++) {
+    dummyR.position.set(0, 2.9, 0.6);
+    dummyR.rotation.set(0, (i / 8) * Math.PI, 0);
+    dummyR.scale.set(1, 1, 1);
+    dummyR.updateMatrix();
+    domeRibs.setMatrixAt(i, dummyR.matrix);
+  }
+  domeRibs.castShadow = true;
+  ship.add(domeRibs);
+  for (const [r, y] of [[0.79, 3.2], [0.7, 3.45], [0.56, 3.66]]) {
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(r, 0.04, 6, 20), M.brass);
+    hoop.position.set(0, y, 0.6);
+    hoop.rotation.x = Math.PI / 2;
+    hoop.castShadow = true;
+    ship.add(hoop);
   }
   const meridian = add(new THREE.TorusGeometry(0.88, 0.04, 8, 24), M.brass, 0, 2.9, 0.6);
   meridian.rotation.z = 0.4; // tilted astrolabe ring

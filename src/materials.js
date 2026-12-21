@@ -72,13 +72,15 @@ export function createMaterials() {
     roughness: 0.22,
   });
 
-  // Dimmer, pane-free glass for domes so they read as lanterns, not white blobs
+  // Dim, faceted glass for domes: flat shading + low emissive so the brass
+  // mullion ribs read as structure instead of a smooth white hotspot.
   const domeGlass = new THREE.MeshStandardMaterial({
-    color: 0xffd9a0,
-    emissive: 0xffa83e,
-    emissiveIntensity: 0.55,
+    color: 0xf2b264,
+    emissive: 0xd98a2e,
+    emissiveIntensity: 0.32,
     metalness: 0.1,
-    roughness: 0.15,
+    roughness: 0.38,
+    flatShading: true,
   });
 
   const aetherCore = new THREE.MeshStandardMaterial({
