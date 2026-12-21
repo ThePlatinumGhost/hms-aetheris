@@ -1,47 +1,64 @@
 import * as THREE from 'three';
+import { createTextures } from './textures.js';
 
 /**
- * Shared PBR material library for the Steampunk spaceship.
- * Upgrade these with procedural CanvasTextures (albedo, bump, roughness, emissive)
- * in Phase 3 for riveted armor, brushed brass, patina, and Victorian paned glass.
+ * PBR material library — all surfaces now carry procedural CanvasTextures
+ * (riveted iron, brushed/patinated brass, hammered copper, mahogany,
+ * mullioned emissive glass) generated in src/textures.js.
  */
 export function createMaterials() {
+  const T = createTextures();
+
   const hullIron = new THREE.MeshStandardMaterial({
-    color: 0x2c313b,
-    metalness: 0.78,
-    roughness: 0.48,
-  });
-
-  const brass = new THREE.MeshStandardMaterial({
-    color: 0xc89b45,
-    metalness: 0.88,
-    roughness: 0.28,
-  });
-
-  const agedBrass = new THREE.MeshStandardMaterial({
-    color: 0x8f6b2c,
-    metalness: 0.82,
+    color: 0xdde2e8,
+    map: T.ironMap,
+    bumpMap: T.ironBump,
+    bumpScale: 0.6,
+    metalness: 0.85,
     roughness: 0.42,
   });
 
+  const brass = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: T.brassMap,
+    bumpMap: T.brassBump,
+    bumpScale: 0.25,
+    metalness: 0.9,
+    roughness: 0.3,
+  });
+
+  const agedBrass = new THREE.MeshStandardMaterial({
+    color: 0xa8946e,
+    map: T.brassMap,
+    bumpMap: T.brassBump,
+    bumpScale: 0.3,
+    metalness: 0.85,
+    roughness: 0.46,
+  });
+
   const copper = new THREE.MeshStandardMaterial({
-    color: 0xb8633a,
-    metalness: 0.86,
+    color: 0xffffff,
+    map: T.copperMap,
+    bumpMap: T.copperBump,
+    bumpScale: 0.45,
+    metalness: 0.9,
     roughness: 0.32,
   });
 
   const mahogany = new THREE.MeshStandardMaterial({
-    color: 0x4a2818,
-    metalness: 0.12,
-    roughness: 0.55,
+    color: 0xffffff,
+    map: T.mahoganyMap,
+    metalness: 0.05,
+    roughness: 0.58,
   });
 
   const warmGlass = new THREE.MeshStandardMaterial({
-    color: 0xffd28a,
-    emissive: 0xff9b38,
-    emissiveIntensity: 1.8,
+    color: 0xffd9a0,
+    emissive: 0xffa83e,
+    emissiveMap: T.windowEmissive,
+    emissiveIntensity: 2.4,
     metalness: 0.1,
-    roughness: 0.15,
+    roughness: 0.18,
   });
 
   const aetherCore = new THREE.MeshStandardMaterial({
