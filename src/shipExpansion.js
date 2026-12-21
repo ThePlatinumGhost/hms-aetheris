@@ -57,15 +57,18 @@ export function createExpansion(materials, ship) {
   gCapF.scale.set(1, 1, 0.55);
   const gCapA = add(sph(0.55, 16, 12), M.copper, 0, 0, -1.6, gondola);
   gCapA.scale.set(1, 1, 0.55);
-  for (const z of [-1.1, 0, 1.1]) {
-    const ring = add(new THREE.TorusGeometry(0.56, 0.06, 8, 20), M.brass, 0, 0, z, gondola);
-    ring.rotation.y = Math.PI / 2;
-  }
+  const dummy = new THREE.Object3D();
+  const gRings = new THREE.InstancedMesh(new THREE.TorusGeometry(0.56, 0.06, 8, 20), M.brass, 3);
+  [-1.1, 0, 1.1].forEach((z, i) => {
+    dummy.position.set(0, 0, z); dummy.rotation.set(0, Math.PI / 2, 0); dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix(); gRings.setMatrixAt(i, dummy.matrix);
+  });
+  gRings.castShadow = true;
+  gondola.add(gRings);
   add(new THREE.SphereGeometry(0.34, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), M.domeGlass, 0, 0.42, 0.7, gondola);
   // Warm arched windows along both flanks (instanced)
   const winGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.08, 12);
   const wins = new THREE.InstancedMesh(winGeo, M.warmGlass, 8);
-  const dummy = new THREE.Object3D();
   let wi = 0;
   for (const s of [-1, 1]) {
     for (let k = 0; k < 4; k++) {
@@ -168,6 +171,7 @@ export function createExpansion(materials, ship) {
   })));
 
   // ---- Brass-framed solar-sail wings (port & starboard) ----
+  const ribPos = [];
   for (const s of [-1, 1]) {
     const spar1 = [s * 1.35, 0.55, 0.7], spar1End = [s * 4.7, 1.05, 0.7];
     const spar2 = [s * 1.35, 0.55, 1.9], spar2End = [s * 4.3, 1.0, 1.9];
@@ -183,14 +187,22 @@ export function createExpansion(materials, ship) {
       panel.rotation.z = s * 0.15;
       panel.castShadow = false;
       panel.renderOrder = 3;
-      // Brass cross-ribs on each panel so the sail reads as framed lattice
-      add(box(0.05, 0.06, 1.25), M.brass, s * cx, y + 0.02, 1.3).rotation.z = s * 0.15;
-      add(box(1.3, 0.06, 0.05), M.brass, s * cx, y + 0.02, 1.3).rotation.z = s * 0.15;
+      // Brass cross-ribs on each panel (instanced after the loop)
+      ribPos.push([s * cx, y + 0.02, 1.3, s * 0.15]);
     }
     const tip = add(box(0.08, 0.5, 1.0), M.agedBrass, s * 4.7, 1.3, 1.3);
     tip.rotation.z = s * -0.2;
     add(sph(0.11, 12, 10), M.warmGlass, s * 4.7, 1.6, 1.3).castShadow = false;
   }
+  // Instanced sail panel ribs (one long bar + one cross bar per panel)
+  const ribA = new THREE.InstancedMesh(box(0.05, 0.06, 1.25), M.brass, ribPos.length);
+  const ribB = new THREE.InstancedMesh(box(1.3, 0.06, 0.05), M.brass, ribPos.length);
+  ribPos.forEach(([x, y, z, rz], i) => {
+    dummy.position.set(x, y, z); dummy.rotation.set(0, 0, rz); dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix(); ribA.setMatrixAt(i, dummy.matrix); ribB.setMatrixAt(i, dummy.matrix);
+  });
+  ribA.castShadow = ribB.castShadow = true;
+  ship.add(ribA, ribB);
 
   // ---- Rotating gyroscope ring encircling the main stern nozzle ----
   const gyroRing = new THREE.Group();
@@ -233,11 +245,72 @@ export function createExpansion(materials, ship) {
     return d;
   }
   const drones = [];
-  for (const [phase, radius, speed] of [[0, 6.4, 0.28], [Math.PI, 7.2, -0.22]]) {
+  for (const [phase, radius, speed] of [[0, 5.6, 0.28], [Math.PI, 6.3, -0.22]]) {
     const d = makeDrone();
     ship.add(d);
     drones.push({ mesh: d, phase, radius, speed });
   }
+
+  // ---- Twin side outrigger auxiliary hulls (true width extension) ----
+  // Copper barrels with brass bow cones, mahogany decks, pressure tanks,
+  // instanced collar rings + warm portholes, outward brass rams and
+  // aether stern glows, braced by diagonal brass struts to the main hull.
+  const outr = { x: 7.05, y: -0.15, z: 0.6 };
+  // Instanced pairs (one InstancedMesh per part type, 2 instances each)
+  const oPairs = [
+    { geo: cyl(0.66, 0.66, 4.8, 20), mat: M.copper, pos: [outr.x, outr.y, outr.z], rot: [Math.PI / 2, 0, 0], scale: [1, 1, 1] },
+    { geo: new THREE.ConeGeometry(0.66, 1.15, 20), mat: M.brass, pos: [outr.x, outr.y, outr.z + 2.97], rot: [Math.PI / 2, 0, 0], scale: [1, 1, 1] },
+    { geo: sph(0.66, 16, 12), mat: M.copper, pos: [outr.x, outr.y, outr.z - 2.4], rot: [0, 0, 0], scale: [1, 1, 0.55] },
+    { geo: new THREE.ConeGeometry(0.4, 0.95, 14), mat: M.brass, pos: [outr.x + 0.66 + 0.45, outr.y, outr.z], rot: [0, 0, -Math.PI / 2], scale: [1, 1, 1] },
+    { geo: box(1.5, 0.12, 3.6), mat: M.mahogany, pos: [outr.x, outr.y + 0.68, outr.z], rot: [0, 0, 0], scale: [1, 1, 1] },
+    { geo: sph(0.16, 12, 10), mat: M.aetherCore, pos: [outr.x, outr.y, outr.z - 2.85], rot: [0, 0, 0], scale: [1, 1, 2.0] },
+    { geo: sph(0.12, 10, 8), mat: M.warmGlass, pos: [outr.x, outr.y + 0.82, outr.z + 1.55], rot: [0, 0, 0], scale: [1, 1, 1] },
+  ];
+  for (const p of oPairs) {
+    const im = new THREE.InstancedMesh(p.geo, p.mat, 2);
+    [-1, 1].forEach((s, i) => {
+      dummy.position.set(s * p.pos[0], p.pos[1], p.pos[2]);
+      dummy.rotation.set(p.rot[0], p.rot[1], s * p.rot[2]);
+      dummy.scale.set(p.scale[0], p.scale[1], p.scale[2]);
+      dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
+    });
+    im.castShadow = true; im.receiveShadow = true;
+    ship.add(im);
+  }
+  // Diagonal + horizontal brass braces into the main hull
+  for (const s of [-1, 1]) {
+    strut([s * 2.2, 0.9, 1.8], [s * 6.5, outr.y - 0.1, 1.8], 0.08, M.brass);
+    strut([s * 2.2, 0.9, -0.6], [s * 6.5, outr.y - 0.1, -0.6], 0.08, M.brass);
+    strut([s * 1.4, 0.3, outr.z], [s * outr.x, 0.3, outr.z], 0.08, M.brass);
+  }
+  // Instanced collar rings (3 per hull) + pressure tanks (2 per hull)
+  const ringGeo = new THREE.TorusGeometry(0.67, 0.06, 8, 20);
+  const rings = new THREE.InstancedMesh(ringGeo, M.brass, 6);
+  let ri = 0;
+  for (const s of [-1, 1]) for (const dz of [-1.6, 0, 1.6]) {
+    dummy.position.set(s * outr.x, outr.y, outr.z + dz);
+    dummy.rotation.set(0, Math.PI / 2, 0); dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix(); rings.setMatrixAt(ri++, dummy.matrix);
+  }
+  rings.castShadow = true; ship.add(rings);
+  const tanks = new THREE.InstancedMesh(sph(0.32, 14, 10), M.copper, 4);
+  let ti = 0;
+  for (const s of [-1, 1]) for (const dz of [-1.1, 1.1]) {
+    dummy.position.set(s * outr.x, outr.y + 0.95, outr.z + dz);
+    dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix(); tanks.setMatrixAt(ti++, dummy.matrix);
+  }
+  tanks.castShadow = true; ship.add(tanks);
+  // Instanced warm portholes on the outer faces of both hulls
+  const phGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.08, 12);
+  const pholes = new THREE.InstancedMesh(phGeo, M.warmGlass, 8);
+  let pi = 0;
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
+    dummy.position.set(s * (outr.x + 0.64), outr.y, outr.z - 1.5 + k * 1.0);
+    dummy.rotation.set(0, 0, Math.PI / 2); dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix(); pholes.setMatrixAt(pi++, dummy.matrix);
+  }
+  pholes.castShadow = false; ship.add(pholes);
 
   return {
     update(dt, elapsed) {
