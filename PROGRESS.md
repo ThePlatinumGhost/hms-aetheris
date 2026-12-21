@@ -2,8 +2,8 @@
 
 ## Current State
 - **Current Phase:** Phase 8 — Grand Expansion & New Ship Sections
-- **Last Iteration:** 7 (KEEP)
-- **Last Visual Score:** 6.5 -> 7.2/10 (plus NaN bloom fix applied)
+- **Last Iteration:** 12 (ROLLBACK)
+- **Last Visual Score:** 7.4 -> 7.3/10
 
 ## Completed Milestones (Latest 12)
 - Iter 0: Created modular Vite + Three.js baseline with basic brass/iron starter hull, procedural PMREM lighting, simple starfield, and Playwright 2x2 verification hook.
@@ -14,12 +14,15 @@
 - Iter 005 [N/A]: Phase 4: rebuilt effects.js with GLSL aether-plasma plumes (teal outer + bright inner core) behind all three nozzles, spinning turbine fans, 240 trailing ember particles, pulsing port/starboard/mast beacons, and fixed the observatory window band to protrude with brighter amber emissive and teal-tinted aether glow.
 - Iter 006 [N/A]: Implemented Phase 6 post-processing: EffectComposer with RenderPass → UnrealBloomPass (strength 0.55, threshold 0.82 so only hot emissives bloom) → subtle vignette/contrast grade → OutputPass, with honest renderer-info accounting across all passes.
 - Iter 007 [N/A]: Framed the blown-out bridge dome with dimmer domeGlass, brass mullion hoops, a tilted meridian ring and precessing gyroscopic astrolabe rings; dressed the bare decks with instanced rivets, lamp posts, copper tanks, mahogany crates and a port-side gear cluster.
+- Iter 008 [7.1 -> 7.6/10]: Phase 8 grand expansion in new src/shipExpansion.js: underbelly Victorian observation gondola with glowing flank windows, stern captain's gallery with railing/canopy/lanterns, fore + main masts with crow's nest, rigging LineSegments and crackling Tesla coil, brass-framed translucent solar-sail wings, rotating stern gyroscope ring, and two animated orbiting steam-scout drones — verified clean (502 draw calls, 90k tris, 0 blown pixels).
+- Iter 009 [6.8 -> 7.3/10]: Calibrated the entire glow chain — bloom 0.55→0.38 @ threshold 0.92, warmGlass 3.6→2.1, dome/aether/teal-ring/tesla emissives cut, plume intensities lowered, exposure 1.15→1.0, key light 3.2→2.5 — eliminating the hero white blowout (blownWhiteRatio 0), and made solar-sail membranes truly translucent (opacity 0.32, depthWrite off) with brass lattice ribs on each panel.
+- Iter 011 [6.8 -> 7.4/10]: Rebuilt the asteroid field as deterministic FBM-displaced, flat-shaded fractured rocks (detail-2 icosahedra, welded via position-hash noise, sharp cleavage spikes, per-face warm/cool/dark tints) with a new 512px cratered/strata albedo + bump PBR map, and added a golden planet-direction rim light so rocks catch warm light instead of reading as dark blobs.
 
 ## Latest Visual Critique & Next Priorities
-- **Critique:** Core hull, nebula, ringed planet, PBR textures, plumes, bloom, and deck details look strong (6.5 -> 7.2/10). User now explicitly wants bold architectural expansion — grow the ship larger and add major new sections, not just micro-tweaks!
-1. Add major new Steampunk architectural expansions in dedicated modules (e.g. articulated brass-framed solar sails/wings, underbelly Victorian observation gondola, stern captain's balcony, upper masts & rigging with copper Tesla coils, or rotating encircling gyroscope rings).
-2. Keep adding grand visual scale and silhouette drama (even escort steam-scout drones or side outriggers) while using InstancedMesh for repeated small parts so draw calls stay well under budget.
-3. Also consider adding a minimal interactive camera-preset HUD and tuning any over-bright bloom spots on the bridge dome.
+- **Critique:** The claimed twin outrigger hulls are not discernible in any of the four views and shipBounds are essentially unchanged, so the boxy profile, silhouette, and engine presentation are identical to BEFORE despite +24 draw calls and +9,840 triangles. At most there is an imperceptible porthole density change in the close-up, while the hero view still suffers blown-out central bloom and cluttered, flat-lit hull detailing.
+1. Add true side outrigger auxiliary hulls that extend visibly beyond the current 15.13 width in Hero and Top views, with copper barrels, brass bows, diagonal struts and stern glows that read at distance
+2. Reduce hero bloom blowout and strengthen warm-vs-cyan material contrast on the main hull, domes and portholes so added detail is visible without increasing clutter
 
 ## Failed / Rejected Attempts (Do Not Repeat)
-- (None yet)
+- Iter 010 (REJECTED): Rebuilt the asteroid field as detailed PBR fractured rock: 512px cratered/strata albedo + bump texture, FBM-displaced Icosahedron detail-4 geometry with welded vertices and per-vertex warm/cool/dark tinting, plus a golden backlight from the planet's direction so rocks rim-light instead of reading as black blobs; placed 10 large rocks off the hero planet sightline. — Planet sightline is clearer and there are fewer black-blob occluders, but the new FBM rocks lost the angular fractured silhouette and read as smooth, flat brown potato blobs with n
+- Iter 012 (REJECTED): Added twin side outrigger auxiliary hulls in src/shipExpansion.js: copper barrels with brass bow cones, mahogany decks, pressure tanks, aether stern glows, instanced collar rings, instanced portholes with warm glass, and diagonal brass support struts — breaking the boxy profile at a net +14 draw calls (547 total). — The claimed twin outrigger hulls are not discernible in any of the four views and shipBounds are essentially unchanged, so the boxy profile, silhouette, and engine presentation are
