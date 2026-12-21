@@ -3,6 +3,7 @@ import { createMaterials } from './materials.js';
 import { createLighting } from './lighting.js';
 import { createEnvironment } from './environment.js';
 import { createShip } from './ship.js';
+import { createExpansion } from './shipExpansion.js';
 import { createEffects } from './effects.js';
 import { createPostFX } from './postfx.js';
 
@@ -14,6 +15,7 @@ export function buildScene(renderer, camera) {
   const environment = createEnvironment(scene);
   const shipData = createShip(materials);
   scene.add(shipData.group);
+  const expansion = createExpansion(materials, shipData.group);
 
   const effects = createEffects(scene, shipData);
   const postfx = createPostFX(renderer, scene, camera);
@@ -26,6 +28,7 @@ export function buildScene(renderer, camera) {
     update(dt, elapsed) {
       environment.update(dt, elapsed);
       effects.update(dt, elapsed);
+      expansion.update(dt, elapsed);
     },
   };
 }
