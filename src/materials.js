@@ -61,11 +61,22 @@ export function createMaterials() {
     roughness: 0.18,
   });
 
+  // Dimmer variant for large glowing surfaces (bridge window band, portholes)
+  // so they read as warm lantern glass instead of blowing out to white.
+  const warmGlassDim = new THREE.MeshStandardMaterial({
+    color: 0xe8b878,
+    emissive: 0xd98a2e,
+    emissiveMap: T.windowEmissive,
+    emissiveIntensity: 1.05,
+    metalness: 0.1,
+    roughness: 0.22,
+  });
+
   // Dimmer, pane-free glass for domes so they read as lanterns, not white blobs
   const domeGlass = new THREE.MeshStandardMaterial({
     color: 0xffd9a0,
     emissive: 0xffa83e,
-    emissiveIntensity: 0.9,
+    emissiveIntensity: 0.55,
     metalness: 0.1,
     roughness: 0.15,
   });
@@ -85,6 +96,7 @@ export function createMaterials() {
     copper,
     mahogany,
     warmGlass,
+    warmGlassDim,
     domeGlass,
     aetherCore,
   };

@@ -58,9 +58,9 @@ export function createPostFX(renderer, scene, camera) {
 
   const bloom = new UnrealBloomPass(
     new THREE.Vector2(1, 1),
-    0.38, // strength — restrained so hull detail survives the glow
-    0.5,  // radius — tighter falloff, no white halo around the bridge
-    0.92  // threshold — only the hottest emissives / thruster cores bloom
+    0.3, // strength — restrained so hull detail survives the glow
+    0.45,  // radius — tighter falloff, no white halo around the bridge
+    0.95  // threshold — only the hottest emissives / thruster cores bloom
   );
   composer.addPass(bloom);
 

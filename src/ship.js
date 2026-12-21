@@ -115,7 +115,7 @@ export function createShip(materials) {
   // ---- Tiered Victorian observatory bridge (forward-mid) ----
   add(cyl(1.25, 1.5, 0.4, 20), M.agedBrass, 0, 1.55, 0.6);
   add(cyl(1.12, 1.18, 0.7, 20), M.hullIron, 0, 2.05, 0.6);
-  add(cyl(1.22, 1.22, 0.34, 20), M.warmGlass, 0, 2.08, 0.6); // glowing window band
+  add(cyl(1.22, 1.22, 0.34, 20), M.warmGlassDim, 0, 2.08, 0.6); // glowing window band
   add(cyl(1.28, 1.28, 0.12, 20), M.brass, 0, 2.28, 0.6); // brass sill lip above band
   add(cyl(0.85, 0.95, 0.5, 18), M.brass, 0, 2.66, 0.6);
   // Framed astrolabe dome: dim glass under brass mullion ribs + meridian ring
@@ -216,7 +216,7 @@ export function createShip(materials) {
       const x = s * 1.5;
       const ring = add(new THREE.TorusGeometry(0.17, 0.045, 8, 16), M.brass, x, 0.35, z);
       ring.rotation.y = Math.PI / 2;
-      const glass = add(cyl(0.15, 0.15, 0.06, 14), M.warmGlass, x + s * -0.02, 0.35, z);
+      const glass = add(cyl(0.15, 0.15, 0.06, 14), M.warmGlassDim, x + s * -0.02, 0.35, z);
       glass.rotation.z = Math.PI / 2;
       glass.castShadow = false;
     }
