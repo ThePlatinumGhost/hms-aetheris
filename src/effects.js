@@ -117,17 +117,17 @@ export function createEffects(scene, shipData) {
   const brassFan = new THREE.MeshStandardMaterial({ color: 0xc89b45, metalness: 0.9, roughness: 0.35 });
   const copperFan = new THREE.MeshStandardMaterial({ color: 0xb8633a, metalness: 0.9, roughness: 0.35 });
   const tealRing = new THREE.MeshStandardMaterial({
-    color: 0x0a3d4a, emissive: 0x19d3ff, emissiveIntensity: 1.6, metalness: 0.2, roughness: 0.3,
+    color: 0x0a3d4a, emissive: 0x19d3ff, emissiveIntensity: 1.1, metalness: 0.2, roughness: 0.3,
   });
 
   // ---- Aether plumes: outer teal cone + bright cyan-white inner core ----
   const plumes = [];
   const addPlumePair = (x, y, baseZ, length, rOuter, rCore, seed) => {
-    const outer = makePlume(length, rOuter, rOuter * 0.18, 0x18c8ff, 0.5, seed);
+    const outer = makePlume(length, rOuter, rOuter * 0.18, 0x18c8ff, 0.34, seed);
     outer.position.set(x, y, baseZ - length / 2);
     ship.add(outer);
     const coreLen = length * 0.68;
-    const core = makePlume(coreLen, rCore, rCore * 0.12, 0xbffbff, 0.85, seed + 1.7);
+    const core = makePlume(coreLen, rCore, rCore * 0.12, 0xbffbff, 0.62, seed + 1.7);
     core.position.set(x, y, baseZ - coreLen / 2);
     ship.add(core);
     plumes.push({ outer, core, seed, baseLen: length });
@@ -240,7 +240,7 @@ export function createEffects(scene, shipData) {
       // Beacons pulse in a slow, unhurried Victorian rhythm
       for (const b of beacons) {
         const p = 0.5 + 0.5 * Math.sin(elapsed * 2.4 + b.phase);
-        b.mat.emissiveIntensity = 0.5 + 2.2 * p * p;
+        b.mat.emissiveIntensity = 0.4 + 1.5 * p * p;
       }
     },
   };

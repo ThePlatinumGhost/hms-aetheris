@@ -38,12 +38,12 @@ export function createExpansion(materials, ship) {
   }
 
   const membrane = new THREE.MeshStandardMaterial({
-    color: 0xd9a44a, emissive: 0x8a5a1a, emissiveIntensity: 0.35,
-    transparent: true, opacity: 0.6, side: THREE.DoubleSide,
-    metalness: 0.3, roughness: 0.5,
+    color: 0xe8c56a, emissive: 0x000000, emissiveIntensity: 0,
+    transparent: true, opacity: 0.32, depthWrite: false,
+    side: THREE.DoubleSide, metalness: 0.5, roughness: 0.35,
   });
   const teslaMat = new THREE.MeshStandardMaterial({
-    color: 0x0a2a33, emissive: 0x7ef2ff, emissiveIntensity: 2.4,
+    color: 0x0a2a33, emissive: 0x7ef2ff, emissiveIntensity: 1.6,
     metalness: 0.2, roughness: 0.3,
   });
 
@@ -182,6 +182,10 @@ export function createExpansion(materials, ship) {
       const panel = add(box(1.3, 0.03, 1.25), membrane, s * cx, y, 1.3);
       panel.rotation.z = s * 0.15;
       panel.castShadow = false;
+      panel.renderOrder = 3;
+      // Brass cross-ribs on each panel so the sail reads as framed lattice
+      add(box(0.05, 0.06, 1.25), M.brass, s * cx, y + 0.02, 1.3).rotation.z = s * 0.15;
+      add(box(1.3, 0.06, 0.05), M.brass, s * cx, y + 0.02, 1.3).rotation.z = s * 0.15;
     }
     const tip = add(box(0.08, 0.5, 1.0), M.agedBrass, s * 4.7, 1.3, 1.3);
     tip.rotation.z = s * -0.2;

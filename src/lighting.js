@@ -15,7 +15,7 @@ export function createLighting(scene, renderer) {
   pmrem.dispose();
 
   // Warm key starlight
-  const keyLight = new THREE.DirectionalLight(0xffe4b8, 3.2);
+  const keyLight = new THREE.DirectionalLight(0xffe4b8, 2.5);
   keyLight.position.set(18, 14, 16);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(2048, 2048);

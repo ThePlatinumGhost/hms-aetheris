@@ -56,7 +56,7 @@ export function createMaterials() {
     color: 0xffd9a0,
     emissive: 0xffa83e,
     emissiveMap: T.windowEmissive,
-    emissiveIntensity: 3.6,
+    emissiveIntensity: 2.1,
     metalness: 0.1,
     roughness: 0.18,
   });
@@ -65,7 +65,7 @@ export function createMaterials() {
   const domeGlass = new THREE.MeshStandardMaterial({
     color: 0xffd9a0,
     emissive: 0xffa83e,
-    emissiveIntensity: 1.35,
+    emissiveIntensity: 0.9,
     metalness: 0.1,
     roughness: 0.15,
   });
@@ -73,7 +73,7 @@ export function createMaterials() {
   const aetherCore = new THREE.MeshStandardMaterial({
     color: 0x1fd0f2,
     emissive: 0x18b8e8,
-    emissiveIntensity: 2.6,
+    emissiveIntensity: 1.7,
     metalness: 0.0,
     roughness: 0.1,
   });
