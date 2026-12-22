@@ -38,9 +38,9 @@ export function createExpansion(materials, ship) {
   }
 
   const membrane = new THREE.MeshStandardMaterial({
-    color: 0xe8c56a, emissive: 0x000000, emissiveIntensity: 0,
-    transparent: true, opacity: 0.32, depthWrite: false,
-    side: THREE.DoubleSide, metalness: 0.5, roughness: 0.35,
+    color: 0xffc25e, emissive: 0xff9a2e, emissiveIntensity: 0.5,
+    transparent: true, opacity: 0.5, depthWrite: false,
+    side: THREE.DoubleSide, metalness: 0.3, roughness: 0.4,
   });
   const teslaMat = new THREE.MeshStandardMaterial({
     color: 0x0a2a33, emissive: 0x7ef2ff, emissiveIntensity: 1.6,
@@ -170,39 +170,76 @@ export function createExpansion(materials, ship) {
     color: 0x9a8658, transparent: true, opacity: 0.55,
   })));
 
-  // ---- Brass-framed solar-sail wings (port & starboard) ----
-  const ribPos = [];
-  for (const s of [-1, 1]) {
-    const spar1 = [s * 1.35, 0.55, 0.7], spar1End = [s * 4.7, 1.05, 0.7];
-    const spar2 = [s * 1.35, 0.55, 1.9], spar2End = [s * 4.3, 1.0, 1.9];
-    strut(spar1, spar1End, 0.07, M.brass);
-    strut(spar2, spar2End, 0.07, M.brass);
-    for (const t of [0.2, 0.5, 0.8]) { // cross-bars between spars
-      strut(lerp3(spar1, spar1End, t), lerp3(spar2, spar2End, t), 0.045, M.brass);
+  // ---- Dihedral scalloped solar-sail wings (port & starboard) ----
+  // Tall, cambered, petal-shaped translucent amber panels on twin dihedral
+  // spars, rising ABOVE the hull. Scalloped geometry is generated once and
+  // instanced (10 panels) so the wings read as sails, not solar-panel boxes.
+  function scallopPanelGeo(w, h) {
+    const SEG = 8;
+    const pos = [], idx = [];
+    const camber = (u, v) => 0.18 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
+    const scallop = (u, v) => {
+      const edge = Math.min(u, 1 - u, v, 1 - v) < 1e-6;
+      if (!edge) return 0;
+      const along = u < 0.5 || u > 0.5 ? u : v; // along the free edges
+      return 0.12 * Math.cos(along * Math.PI * 4);
+    };
+    for (let j = 0; j <= SEG; j++) {
+      for (let i = 0; i <= SEG; i++) {
+        const u = i / SEG, v = j / SEG;
+        pos.push((u - 0.5) * w, (v - 0.5) * h, camber(u, v) + scallop(u, v) * 0.35);
+      }
     }
-    strut([s * 1.45, -0.2, 1.3], [s * 3.0, 0.8, 1.3], 0.06, M.brass); // under-brace
-    for (const cx of [2.0, 3.1, 4.2]) { // membrane panels
-      const y = 0.55 + ((cx - 1.35) / 3.35) * 0.5;
-      const panel = add(box(1.3, 0.03, 1.25), membrane, s * cx, y, 1.3);
-      panel.rotation.z = s * 0.15;
-      panel.castShadow = false;
-      panel.renderOrder = 3;
-      // Brass cross-ribs on each panel (instanced after the loop)
-      ribPos.push([s * cx, y + 0.02, 1.3, s * 0.15]);
+    for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) {
+      const a = j * (SEG + 1) + i, b = a + 1, c = a + SEG + 1, d = c + 1;
+      idx.push(a, c, b, b, c, d);
     }
-    const tip = add(box(0.08, 0.5, 1.0), M.agedBrass, s * 4.7, 1.3, 1.3);
-    tip.rotation.z = s * -0.2;
-    add(sph(0.11, 12, 10), M.warmGlass, s * 4.7, 1.6, 1.3).castShadow = false;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
   }
-  // Instanced sail panel ribs (one long bar + one cross bar per panel)
-  const ribA = new THREE.InstancedMesh(box(0.05, 0.06, 1.25), M.brass, ribPos.length);
-  const ribB = new THREE.InstancedMesh(box(1.3, 0.06, 0.05), M.brass, ribPos.length);
-  ribPos.forEach(([x, y, z, rz], i) => {
-    dummy.position.set(x, y, z); dummy.rotation.set(0, 0, rz); dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix(); ribA.setMatrixAt(i, dummy.matrix); ribB.setMatrixAt(i, dummy.matrix);
-  });
-  ribA.castShadow = ribB.castShadow = true;
-  ship.add(ribA, ribB);
+  const panelGeo = scallopPanelGeo(1.35, 2.15);
+  const sailPanels = new THREE.InstancedMesh(panelGeo, membrane, 10);
+  const sailRibs = new THREE.InstancedMesh(box(0.06, 0.06, 2.3), M.brass, 10);
+  let panelIdx = 0;
+  for (const s of [-1, 1]) {
+    // Twin dihedral spars rising well above the hull line (y 0.6 -> 3.3)
+    const root = [s * 1.6, 0.6, 1.1], tipPt = [s * 10.6, 3.35, 1.1];
+    const root2 = [s * 1.6, 0.6, 2.5], tipPt2 = [s * 9.9, 3.1, 2.5];
+    strut(root, tipPt, 0.09, M.brass);
+    strut(root2, tipPt2, 0.09, M.brass);
+    for (const t of [0.25, 0.5, 0.75]) {
+      strut(lerp3(root, tipPt, t), lerp3(root2, tipPt2, t), 0.05, M.brass);
+    }
+    strut([s * 1.5, -0.3, 1.8], [s * 4.5, 1.6, 1.8], 0.07, M.brass); // under-brace
+    // Five cambered scalloped panels along the span, tilted to face up/out
+    for (let k = 0; k < 5; k++) {
+      const t = 0.14 + k * 0.2;
+      const px = lerp3(root, tipPt, t)[0], py = lerp3(root, tipPt, t)[1];
+      const pz = lerp3(root, tipPt, t)[2] + 0.7;
+      const yaw = s * -0.12;
+      dummy.position.set(px, py, pz);
+      dummy.rotation.set(-0.5, yaw, s * 0.28);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      sailPanels.setMatrixAt(panelIdx, dummy.matrix);
+      // Lattice rib riding the panel centre
+      dummy.position.set(px, py + 0.12, pz);
+      dummy.rotation.set(-0.5, yaw, s * 0.28);
+      dummy.updateMatrix();
+      sailRibs.setMatrixAt(panelIdx, dummy.matrix);
+      panelIdx++;
+    }
+    // Raised tip lantern on a finial mast at the wing tip
+    const finial = add(cyl(0.05, 0.07, 0.8, 8), M.brass, s * 10.4, 3.6, 1.8);
+    finial.rotation.z = s * -0.18;
+    add(sph(0.14, 12, 10), M.warmGlass, s * 10.45, 4.05, 1.8).castShadow = false;
+    add(sph(0.06, 10, 8), M.aetherCore, s * 10.45, 4.28, 1.8).castShadow = false;
+  }
+  sailPanels.castShadow = false; sailPanels.renderOrder = 3;
+  sailRibs.castShadow = true;
+  ship.add(sailPanels, sailRibs);
 
   // ---- Rotating gyroscope ring encircling the main stern nozzle ----
   const gyroRing = new THREE.Group();
