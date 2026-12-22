@@ -38,9 +38,9 @@ export function createExpansion(materials, ship) {
   }
 
   const membrane = new THREE.MeshStandardMaterial({
-    color: 0xffc25e, emissive: 0xff9a2e, emissiveIntensity: 0.5,
-    transparent: true, opacity: 0.5, depthWrite: false,
-    side: THREE.DoubleSide, metalness: 0.3, roughness: 0.4,
+    color: 0xffb45e, emissive: 0xff8a1e, emissiveIntensity: 0.22,
+    transparent: true, opacity: 0.27, depthWrite: false,
+    side: THREE.DoubleSide, metalness: 0.1, roughness: 0.35,
   });
   const teslaMat = new THREE.MeshStandardMaterial({
     color: 0x0a2a33, emissive: 0x7ef2ff, emissiveIntensity: 1.6,
@@ -174,20 +174,41 @@ export function createExpansion(materials, ship) {
   // Tall, cambered, petal-shaped translucent amber panels on twin dihedral
   // spars, rising ABOVE the hull. Scalloped geometry is generated once and
   // instanced (10 panels) so the wings read as sails, not solar-panel boxes.
-  function scallopPanelGeo(w, h) {
-    const SEG = 8;
+  const PANEL_W = 1.45, PANEL_H = 2.3;
+  const WAVE_AMP = 0.18;
+  const smooth01 = (x) => {
+    const t = Math.min(1, Math.max(0, x));
+    return t * t * (3 - 2 * t);
+  };
+  // Wavy petal outline: 3 lobes on the long edges, 2 on the short edges,
+  // fading smoothly into the interior so only the silhouette scallops.
+  function panelXY(u, v) {
+    const du = Math.min(u, 1 - u), dv = Math.min(v, 1 - v);
+    const fLong = 1 - smooth01(dv / 0.16);
+    const fShort = 1 - smooth01(du / 0.16);
+    let x = (u - 0.5) * PANEL_W;
+    let y = (v - 0.5) * PANEL_H;
+    x += WAVE_AMP * Math.cos(v * Math.PI * 4) * fShort * (u < 0.5 ? -1 : 1);
+    y += WAVE_AMP * Math.cos(u * Math.PI * 6) * fLong * (v < 0.5 ? -1 : 1);
+    return [x, y];
+  }
+  // Domed camber with a raised central spine ridge along the long axis.
+  function panelZ(u, v) {
+    const dome = 0.18 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
+    const spine = 0.13 * Math.exp(-Math.pow((u - 0.5) / 0.13, 2)) * Math.sin(Math.PI * v);
+    return dome + spine;
+  }
+  function panelPoint(u, v, zOff = 0) {
+    const [x, y] = panelXY(u, v);
+    return new THREE.Vector3(x, y, panelZ(u, v) + zOff);
+  }
+  function scallopPanelGeo() {
+    const SEG = 14;
     const pos = [], idx = [];
-    const camber = (u, v) => 0.18 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
-    const scallop = (u, v) => {
-      const edge = Math.min(u, 1 - u, v, 1 - v) < 1e-6;
-      if (!edge) return 0;
-      const along = u < 0.5 || u > 0.5 ? u : v; // along the free edges
-      return 0.12 * Math.cos(along * Math.PI * 4);
-    };
     for (let j = 0; j <= SEG; j++) {
       for (let i = 0; i <= SEG; i++) {
-        const u = i / SEG, v = j / SEG;
-        pos.push((u - 0.5) * w, (v - 0.5) * h, camber(u, v) + scallop(u, v) * 0.35);
+        const p = panelPoint(i / SEG, j / SEG);
+        pos.push(p.x, p.y, p.z);
       }
     }
     for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) {
@@ -199,9 +220,38 @@ export function createExpansion(materials, ship) {
     g.setIndex(idx); g.computeVertexNormals();
     return g;
   }
-  const panelGeo = scallopPanelGeo(1.35, 2.15);
+  // Brass perimeter rim tracing the wavy petal outline.
+  function rimGeo() {
+    const pts = [];
+    const N = 12;
+    for (let i = 0; i <= N; i++) pts.push(panelPoint(i / N, 1, 0.02));
+    for (let i = 1; i <= N; i++) pts.push(panelPoint(1, 1 - i / N, 0.02));
+    for (let i = 1; i <= N; i++) pts.push(panelPoint(1 - i / N, 0, 0.02));
+    for (let i = 1; i < N; i++) pts.push(panelPoint(0, i / N, 0.02));
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 96, 0.05, 6, true);
+  }
+  // Camber-following lattice ribs (cross = fixed v, side = fixed u).
+  function crossRibGeo(v0) {
+    const pts = [];
+    for (let i = 0; i <= 8; i++) pts.push(panelPoint(i / 8, v0, 0.045));
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.035, 6);
+  }
+  function sideRibGeo(u0) {
+    const pts = [];
+    for (let i = 0; i <= 8; i++) pts.push(panelPoint(u0, i / 8, 0.045));
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.035, 6);
+  }
+  function spineRibGeo() {
+    const pts = [];
+    for (let i = 0; i <= 10; i++) pts.push(panelPoint(0.5, i / 10, 0.05));
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.05, 6);
+  }
+  const panelGeo = scallopPanelGeo();
   const sailPanels = new THREE.InstancedMesh(panelGeo, membrane, 10);
-  const sailRibs = new THREE.InstancedMesh(box(0.06, 0.06, 2.3), M.brass, 10);
+  const sailRim = new THREE.InstancedMesh(rimGeo(), M.brass, 10);
+  const sailSpine = new THREE.InstancedMesh(spineRibGeo(), M.brass, 10);
+  const sailCross = [0.25, 0.5, 0.75].map((v0) => new THREE.InstancedMesh(crossRibGeo(v0), M.brass, 10));
+  const sailSides = [0.25, 0.75].map((u0) => new THREE.InstancedMesh(sideRibGeo(u0), M.brass, 10));
   let panelIdx = 0;
   for (const s of [-1, 1]) {
     // Twin dihedral spars rising well above the hull line (y 0.6 -> 3.3)
@@ -224,11 +274,10 @@ export function createExpansion(materials, ship) {
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       sailPanels.setMatrixAt(panelIdx, dummy.matrix);
-      // Lattice rib riding the panel centre
-      dummy.position.set(px, py + 0.12, pz);
-      dummy.rotation.set(-0.5, yaw, s * 0.28);
-      dummy.updateMatrix();
-      sailRibs.setMatrixAt(panelIdx, dummy.matrix);
+      sailRim.setMatrixAt(panelIdx, dummy.matrix);
+      sailSpine.setMatrixAt(panelIdx, dummy.matrix);
+      for (const im of sailCross) im.setMatrixAt(panelIdx, dummy.matrix);
+      for (const im of sailSides) im.setMatrixAt(panelIdx, dummy.matrix);
       panelIdx++;
     }
     // Raised tip lantern on a finial mast at the wing tip
@@ -238,8 +287,8 @@ export function createExpansion(materials, ship) {
     add(sph(0.06, 10, 8), M.aetherCore, s * 10.45, 4.28, 1.8).castShadow = false;
   }
   sailPanels.castShadow = false; sailPanels.renderOrder = 3;
-  sailRibs.castShadow = true;
-  ship.add(sailPanels, sailRibs);
+  for (const im of [sailRim, sailSpine, ...sailCross, ...sailSides]) im.castShadow = true;
+  ship.add(sailPanels, sailRim, sailSpine, ...sailCross, ...sailSides);
 
   // ---- Rotating gyroscope ring encircling the main stern nozzle ----
   const gyroRing = new THREE.Group();
