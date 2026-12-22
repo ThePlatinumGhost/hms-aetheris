@@ -47,52 +47,84 @@ export function createExpansion(materials, ship) {
     metalness: 0.2, roughness: 0.3,
   });
 
-  // ---- Underbelly observation gondola (slung beneath the mid-hull) ----
-  const gondola = new THREE.Group();
-  gondola.position.set(0, -1.62, 1.2);
-  ship.add(gondola);
-  const gBody = add(cyl(0.55, 0.55, 3.2, 18), M.copper, 0, 0, 0, gondola);
-  gBody.rotation.x = Math.PI / 2;
-  const gCapF = add(sph(0.55, 16, 12), M.copper, 0, 0, 1.6, gondola);
-  gCapF.scale.set(1, 1, 0.55);
-  const gCapA = add(sph(0.55, 16, 12), M.copper, 0, 0, -1.6, gondola);
-  gCapA.scale.set(1, 1, 0.55);
+  // ---- Grand keel observation gallery: five glass-bottomed bays hanging
+  // well below the hull belly on a copper spine, with hanging lanterns and a
+  // glowing keel pendant at the lowest point of the whole ship.
   const dummy = new THREE.Object3D();
-  const gRings = new THREE.InstancedMesh(new THREE.TorusGeometry(0.56, 0.06, 8, 20), M.brass, 3);
-  [-1.1, 0, 1.1].forEach((z, i) => {
-    dummy.position.set(0, 0, z); dummy.rotation.set(0, Math.PI / 2, 0); dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix(); gRings.setMatrixAt(i, dummy.matrix);
-  });
-  gRings.castShadow = true;
-  gondola.add(gRings);
-  add(new THREE.SphereGeometry(0.34, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), M.domeGlass, 0, 0.42, 0.7, gondola);
-  // Warm arched windows along both flanks (instanced)
-  const winGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.08, 12);
-  const wins = new THREE.InstancedMesh(winGeo, M.warmGlass, 8);
-  let wi = 0;
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 4; k++) {
-      dummy.position.set(s * 0.53, 0.02, -1.2 + k * 0.8);
-      dummy.rotation.set(0, 0, Math.PI / 2);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      wins.setMatrixAt(wi++, dummy.matrix);
-    }
-  }
-  wins.castShadow = false;
-  gondola.add(wins);
-  // Brass suspension struts up into the hull belly
-  for (const s of [-1, 1]) {
-    strut([s * 0.75, -1.35, 0.0], [s * 0.45, -1.15, 1.2], 0.07, M.brass);
-    strut([s * 0.75, -1.35, 2.4], [s * 0.45, -1.15, 2.4], 0.07, M.brass);
-    strut([s * 1.1, -1.1, 1.2], [s * 0.45, -1.15, 1.2], 0.06, M.brass);
-  }
-  // Copper feed pipe along the gondola spine
-  const gPipe = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.55, -1.5), new THREE.Vector3(0.2, 0.62, 0),
-    new THREE.Vector3(0, 0.55, 1.5),
+  const bayZ = [-3.2, -1.6, 0, 1.6, 3.2];
+  // Copper spine pipe along the keel
+  const spineCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -1.9, -3.6), new THREE.Vector3(0, -2.02, 0),
+    new THREE.Vector3(0, -1.9, 3.6),
   ]);
-  add(new THREE.TubeGeometry(gPipe, 12, 0.05, 8), M.copper, 0, 0, 0, gondola);
+  add(new THREE.TubeGeometry(spineCurve, 16, 0.07, 8), M.copper);
+  // Bays (instanced): warm glass bowl + brass collar ring + copper top cap
+  const bowls = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.6, 16, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55),
+    M.warmGlass, bayZ.length);
+  const collars = new THREE.InstancedMesh(new THREE.TorusGeometry(0.6, 0.06, 8, 20), M.brass, bayZ.length);
+  const caps = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.48, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), M.copper, bayZ.length);
+  bayZ.forEach((z, i) => {
+    dummy.position.set(0, -2.05, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix(); bowls.setMatrixAt(i, dummy.matrix);
+    dummy.rotation.set(Math.PI / 2, 0, 0); dummy.updateMatrix(); collars.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(0, -1.95, z); dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix(); caps.setMatrixAt(i, dummy.matrix);
+  });
+  bowls.castShadow = false; collars.castShadow = true; caps.castShadow = true;
+  ship.add(bowls, collars, caps);
+  // Instanced suspension struts fanning from each bay up into the hull belly
+  const strutPairs = [];
+  for (const z of bayZ) {
+    strutPairs.push([[0, -1.95, z], [-0.95, -1.05, z - 0.35]]);
+    strutPairs.push([[0, -1.95, z], [0.95, -1.05, z + 0.35]]);
+  }
+  const strutsIM = new THREE.InstancedMesh(cyl(1, 1, 1, 8), M.brass, strutPairs.length);
+  const upVec = new THREE.Vector3(0, 1, 0);
+  strutPairs.forEach(([p1, p2], i) => {
+    const a = new THREE.Vector3(...p1), b = new THREE.Vector3(...p2);
+    const dir = b.clone().sub(a); const len = dir.length();
+    dummy.position.copy(a).add(b).multiplyScalar(0.5);
+    dummy.quaternion.setFromUnitVectors(upVec, dir.normalize());
+    dummy.scale.set(0.06, len, 0.06);
+    dummy.updateMatrix(); strutsIM.setMatrixAt(i, dummy.matrix);
+  });
+  strutsIM.castShadow = true;
+  ship.add(strutsIM);
+  // Hanging lanterns between bays (instanced chains + warm glass globes)
+  const lanZ = [-2.4, -0.8, 0.8, 2.4];
+  const chains = new THREE.InstancedMesh(cyl(0.025, 0.025, 0.35, 6), M.brass, lanZ.length);
+  const lanGlobes = new THREE.InstancedMesh(sph(0.12, 12, 10), M.warmGlass, lanZ.length);
+  lanZ.forEach((z, i) => {
+    dummy.position.set(0, -2.35, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix(); chains.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(0, -2.62, z); dummy.updateMatrix(); lanGlobes.setMatrixAt(i, dummy.matrix);
+  });
+  chains.castShadow = false; lanGlobes.castShadow = false;
+  ship.add(chains, lanGlobes);
+  // Copper flank pipes running the length of the gallery + brass flanges
+  for (const s of [-1, 1]) {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(s * 0.78, -1.95, -3.4),
+      new THREE.Vector3(s * 0.85, -2.1, 0),
+      new THREE.Vector3(s * 0.78, -1.95, 3.4),
+    ]);
+    add(new THREE.TubeGeometry(curve, 12, 0.05, 8), M.copper);
+  }
+  const flanges = new THREE.InstancedMesh(sph(0.09, 10, 8), M.brass, 6);
+  let fi = 0;
+  for (const s of [-1, 1]) for (const z of [-3.2, 0, 3.2]) {
+    dummy.position.set(s * 0.8, -2.05, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix(); flanges.setMatrixAt(fi++, dummy.matrix);
+  }
+  flanges.castShadow = false;
+  ship.add(flanges);
+  // Keel pendant: a glowing lantern on a long chain, lowest point of the ship
+  add(cyl(0.035, 0.035, 1.45, 8), M.brass, 0, -2.85, 0);
+  const pendant = add(sph(0.24, 16, 12), M.warmGlass, 0, -3.82, 0);
+  pendant.castShadow = false;
+  add(sph(0.09, 12, 10), M.aetherCore, 0, -4.1, 0).castShadow = false;
 
   // ---- Stern captain's gallery: raised balcony, lanterns, canopy ----
   add(box(2.2, 0.28, 1.9), M.mahogany, 0, 1.72, -4.4);
