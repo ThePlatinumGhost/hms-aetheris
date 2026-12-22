@@ -4,6 +4,7 @@ import { createLighting } from './lighting.js';
 import { createEnvironment } from './environment.js';
 import { createShip } from './ship.js';
 import { createExpansion } from './shipExpansion.js';
+import { createEngineBay } from './engineBay.js';
 import { createEffects } from './effects.js';
 import { createPostFX } from './postfx.js';
 
@@ -16,6 +17,7 @@ export function buildScene(renderer, camera) {
   const shipData = createShip(materials);
   scene.add(shipData.group);
   const expansion = createExpansion(materials, shipData.group);
+  createEngineBay(materials, shipData);
 
   const effects = createEffects(scene, shipData);
   const postfx = createPostFX(renderer, scene, camera);
