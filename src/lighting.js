@@ -10,12 +10,13 @@ export function createLighting(scene, renderer) {
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
   if ('environmentIntensity' in scene) {
-    scene.environmentIntensity = 0.55;
+    scene.environmentIntensity = 0.42;
   }
   pmrem.dispose();
 
-  // Warm key starlight
-  const keyLight = new THREE.DirectionalLight(0xffe4b8, 2.0);
+  // Warm key starlight (kept below the clip threshold so brass highlights
+  // stay modeled instead of blowing into a white hotspot on the bridge).
+  const keyLight = new THREE.DirectionalLight(0xffe4b8, 1.5);
   keyLight.position.set(18, 14, 16);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(2048, 2048);
@@ -30,14 +31,14 @@ export function createLighting(scene, renderer) {
   scene.add(keyLight);
 
   // Cool cosmic nebula rim light
-  const rimLight = new THREE.DirectionalLight(0x64b5ff, 1.45);
+  const rimLight = new THREE.DirectionalLight(0x64b5ff, 1.05);
   rimLight.position.set(-16, 6, -18);
   scene.add(rimLight);
 
   // Golden planet-direction key/rim light: lights asteroids and the ship's
   // far side from the ringed planet's direction (planet at -38, 7.5, -48),
   // so distant rocks rim-light instead of reading as black blobs.
-  const planetRimLight = new THREE.DirectionalLight(0xffc98a, 1.15);
+  const planetRimLight = new THREE.DirectionalLight(0xffc98a, 0.85);
   planetRimLight.position.set(-30, 6, -38);
   scene.add(planetRimLight);
 

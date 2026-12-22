@@ -9,14 +9,23 @@ import * as THREE from 'three';
  */
 
 // ---------------------------------------------------------------- plume shader
+// Volumetric-feel plume: fresnel-graded cone with a helical swirl (angular
+// phase from the vertex angle) so the plume reads as spinning aether rather
+// than a plain translucent tube, plus a soft tip dissolution. The fragment
+// color is pushed above 1.0 near the nozzle so the bloom pass picks up a
+// hot core while the long tail stays a legible, dim cyan ribbon.
 const plumeVert = /* glsl */ `
   uniform float uLength;
   varying vec3 vNormal;
   varying vec3 vViewDir;
   varying float vT;
+  varying float vAng;
   void main() {
     // Geometry is pre-rotated so the axis lies on Z, nozzle end at +L/2.
     vT = clamp(0.5 - position.z / uLength, 0.0, 1.0); // 0 = nozzle, 1 = tail
+    // Angular coordinate around the Z axis (guarded against the axis line).
+    float rr = max(length(position.xy), 1e-4);
+    vAng = atan(position.y / rr, position.x / rr);
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     vNormal = normalMatrix * normal;
     vViewDir = -mv.xyz;
@@ -29,26 +38,36 @@ const plumeFrag = /* glsl */ `
   uniform float uTime;
   uniform float uIntensity;
   uniform float uSeed;
+  uniform float uSwirl;
   varying vec3 vNormal;
   varying vec3 vViewDir;
   varying float vT;
+  varying float vAng;
   void main() {
-    float axial = pow(max(1.0 - vT, 1e-4), 1.5);
-    float bands = 0.72 + 0.28 * sin(vT * 34.0 - uTime * 16.0
-      + sin(vT * 12.0 - uTime * 9.0) * 1.5);
+    // Axial falloff with a hot nozzle region and a dissolving tip.
+    float axial = pow(max(1.0 - vT, 1e-4), 1.6);
+    float tipFade = 1.0 - smoothstep(0.62, 1.0, vT);
+    // Helical swirl: phase winds around the axis and streams aft.
+    float swirlPhase = vAng * 2.0 + vT * 14.0 * uSwirl - uTime * 9.0;
+    float helix = 0.55 + 0.45 * sin(swirlPhase + sin(vT * 9.0 - uTime * 5.0) * 1.2);
+    // Secondary slow axial bands for texture.
+    float bands = 0.8 + 0.2 * sin(vT * 26.0 - uTime * 13.0 + uSeed * 3.0);
     float flick = 0.85 + 0.15 * sin(uTime * 22.0 + uSeed * 7.0);
-    // Soft silhouette: safe normalize to prevent NaN pixels in HDR bloom.
+    // Fresnel-ish silhouette: bright at the rim (silhouette), softer center.
     vec3 n = vNormal / max(length(vNormal), 1e-4);
     vec3 v = vViewDir / max(length(vViewDir), 1e-4);
-    float rim = abs(dot(n, v));
-    float edge = smoothstep(0.0, 0.45, rim);
-    float alpha = clamp(axial * bands * flick * edge * uIntensity, 0.0, 1.0);
-    gl_FragColor = vec4(uColor, alpha);
+    float ndv = abs(dot(n, v));
+    float rim = pow(max(1.0 - ndv, 1e-4), 1.5);
+    float edge = mix(0.35, 1.0, rim);
+    float alpha = clamp(axial * tipFade * helix * bands * flick * edge * uIntensity, 0.0, 1.0);
+    // HDR-boost near the nozzle so bloom catches a hot core, not the tail.
+    vec3 col = uColor * (0.9 + 1.6 * pow(max(1.0 - vT, 1e-4), 2.0));
+    gl_FragColor = vec4(col, alpha);
   }
 `;
 
-function makePlume(length, rNozzle, rTail, color, intensity, seed) {
-  const geo = new THREE.CylinderGeometry(rTail, rNozzle, length, 20, 1, true);
+function makePlume(length, rNozzle, rTail, color, intensity, seed, swirl = 1.0) {
+  const geo = new THREE.CylinderGeometry(rTail, rNozzle, length, 28, 1, true);
   geo.rotateX(-Math.PI / 2); // top (rTail) -> -Z (aft), bottom (rNozzle) -> +Z
   const mat = new THREE.ShaderMaterial({
     uniforms: {
@@ -57,6 +76,7 @@ function makePlume(length, rNozzle, rTail, color, intensity, seed) {
       uIntensity: { value: intensity },
       uSeed: { value: seed },
       uLength: { value: length },
+      uSwirl: { value: swirl },
     },
     vertexShader: plumeVert,
     fragmentShader: plumeFrag,
@@ -69,6 +89,45 @@ function makePlume(length, rNozzle, rTail, color, intensity, seed) {
   mesh.castShadow = false;
   mesh.receiveShadow = false;
   mesh.renderOrder = 5;
+  return mesh;
+}
+
+// Nozzle glow disc: radial-falloff shader disc sitting just aft of the lip,
+// so the plume visibly ignites from a bright hot spot instead of a flat ring.
+function makeNozzleDisc(radius, color, seed) {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(color) },
+      uTime: { value: 0 },
+      uSeed: { value: seed },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uTime;
+      uniform float uSeed;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv - 0.5;
+        float d = length(p) * 2.0;
+        float flick = 0.9 + 0.1 * sin(uTime * 24.0 + uSeed * 9.0);
+        float a = pow(max(1.0 - d, 1e-4), 2.2) * flick;
+        gl_FragColor = vec4(uColor * (1.2 + 1.8 * pow(max(1.0 - d, 1e-4), 2.0)), a);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(radius, 24), mat);
+  mesh.renderOrder = 4;
   return mesh;
 }
 
@@ -120,21 +179,30 @@ export function createEffects(scene, shipData) {
     color: 0x0a3d4a, emissive: 0x19d3ff, emissiveIntensity: 1.1, metalness: 0.2, roughness: 0.3,
   });
 
-  // ---- Aether plumes: outer teal cone + bright cyan-white inner core ----
+  // ---- Aether plumes: 3-layer volumetric cones anchored at the nozzle lip ----
+  // Exit planes: twins at z=-5.1 (r 0.92), main at z=-7.4 (r 1.6).
+  // Layers per nozzle: wide dim halo (longest), mid teal swirl cone,
+  // short bright cyan-white core, plus a radial nozzle glow disc.
   const plumes = [];
-  const addPlumePair = (x, y, baseZ, length, rOuter, rCore, seed) => {
-    const outer = makePlume(length, rOuter, rOuter * 0.18, 0x18c8ff, 0.34, seed);
-    outer.position.set(x, y, baseZ - length / 2);
+  const nozzleDiscs = [];
+  const addPlumeSet = (x, y, exitZ, rNozzle, seed, grand = false) => {
+    let halo = null;
+    if (grand) {
+      halo = makePlume(7.2, rNozzle * 1.35, rNozzle * 0.32, 0x18c8ff, 0.14, seed, 1.4);
+      halo.position.set(x, y, exitZ - 7.2 / 2 + 0.15);
+      ship.add(halo);
+    }
+    const outer = makePlume(5.6, rNozzle, rNozzle * 0.22, 0x18c8ff, 0.30, seed + 0.6, 1.0);
+    outer.position.set(x, y, exitZ - 5.6 / 2 + 0.1);
     ship.add(outer);
-    const coreLen = length * 0.68;
-    const core = makePlume(coreLen, rCore, rCore * 0.12, 0xbffbff, 0.62, seed + 1.7);
-    core.position.set(x, y, baseZ - coreLen / 2);
+    const core = makePlume(3.4, rNozzle * 0.55, rNozzle * 0.08, 0xbffbff, 0.85, seed + 1.7, 0.7);
+    core.position.set(x, y, exitZ - 3.4 / 2 + 0.05);
     ship.add(core);
-    plumes.push({ outer, core, seed, baseLen: length });
+    plumes.push({ halo, outer, core, seed });
   };
-  addPlumePair(-2.65, -0.15, -4.65, 2.1, 0.55, 0.3, 0.3);
-  addPlumePair(2.65, -0.15, -4.65, 2.1, 0.55, 0.3, 2.1);
-  addPlumePair(0, 0, -6.85, 2.9, 0.92, 0.5, 4.4);
+  addPlumeSet(-2.65, -0.15, -5.12, 0.92, 0.3);
+  addPlumeSet(2.65, -0.15, -5.12, 0.92, 2.1);
+  addPlumeSet(0, 0, -7.42, 1.6, 4.4, true);
 
   // ---- Turbine fans inside the nozzles ----
   const fans = [];
@@ -215,12 +283,15 @@ export function createEffects(scene, shipData) {
       const pulse = 1.0 + Math.sin(elapsed * 8.0) * 0.08;
       for (const t of animated.thrusters) t.scale.z = 1.75 * pulse;
       for (const p of plumes) {
-        const s = 1.0 + Math.sin(elapsed * 9.0 + p.seed * 3.0) * 0.1;
-        p.outer.scale.z = s;
-        p.core.scale.z = 1.0 + Math.sin(elapsed * 11.0 + p.seed * 5.0) * 0.14;
-        p.outer.material.uniforms.uTime.value = elapsed;
-        p.core.material.uniforms.uTime.value = elapsed;
+        const s = 1.0 + Math.sin(elapsed * 9.0 + p.seed * 3.0) * 0.07;
+        if (p.halo) p.halo.scale.z = s;
+        p.outer.scale.z = 1.0 + Math.sin(elapsed * 10.0 + p.seed * 4.0) * 0.09;
+        p.core.scale.z = 1.0 + Math.sin(elapsed * 12.0 + p.seed * 5.0) * 0.12;
+        for (const layer of [p.halo, p.outer, p.core]) {
+          if (layer) layer.material.uniforms.uTime.value = elapsed;
+        }
       }
+      for (const d of nozzleDiscs) d.material.uniforms.uTime.value = elapsed;
 
       // Ember drift: stream aft (-Z) with a lazy sinusoidal wobble
       const arr = pGeo.attributes.position.array;
