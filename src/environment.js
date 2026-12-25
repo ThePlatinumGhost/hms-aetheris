@@ -625,9 +625,8 @@ function makeFracturedRock(radius, detail, seed) {
     const dir = v.clone().normalize();
     const bulk = fbm3(dir.x * 1.5 + seed * 7.31, dir.y * 1.5 + seed * 3.17, dir.z * 1.5 + seed * 5.53, 4);
     const facet = fbm3(dir.x * 4.3 + seed * 13.7, dir.y * 4.3 + seed * 9.1, dir.z * 4.3 + seed * 11.3, 3);
-    let radial = 1 + (bulk - 0.5) * 1.05 + (facet - 0.5) * 0.42;
-    if (facet > 0.72) radial += (facet - 0.72) * 1.9; // sharp cleavage spikes
-    radial = Math.max(radial, 0.52);
+    let radial = 1 + (bulk - 0.5) * 0.8 + (facet - 0.5) * 0.26;
+    radial = Math.max(radial, 0.6);
     v.copy(dir).multiplyScalar(radius * radial);
     pos.setXYZ(k, v.x, v.y, v.z);
   }
@@ -653,6 +652,7 @@ function makeFracturedRock(radius, detail, seed) {
     }
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  // Smooth shading (no flatShading on material) removes harsh facet edges.
   geo.computeVertexNormals();
   return geo;
 }
@@ -668,7 +668,7 @@ function createAsteroids() {
     color: 0xfff2dd,
     roughness: 0.92,
     metalness: 0.08,
-    flatShading: true,
+    flatShading: false,
     envMapIntensity: 1.0,
     emissive: 0x241a10,
     emissiveIntensity: 0.55,
@@ -692,22 +692,22 @@ function createAsteroids() {
     mesh.position.set(30, 8, 20);
   };
   const rocks = [];
-  for (let i = 0; i < 16; i++) { // large fractured boulders
-    const r = 1.2 + rand() * 2.2;
-    const mesh = new THREE.Mesh(makeFracturedRock(r, 2, 100 + i * 17.3), mat);
-    place(mesh, 20, 48);
-    mesh.scale.set(1.5 + rand() * 0.9, 0.7 + rand() * 0.5, 1.0 + rand() * 0.6);
+  for (let i = 0; i < 16; i++) { // distant boulders — kept well outside camera orbits
+    const r = 0.8 + rand() * 1.3;
+    const mesh = new THREE.Mesh(makeFracturedRock(r, 3, 100 + i * 17.3), mat);
+    place(mesh, 30, 62);
+    mesh.scale.set(1.25 + rand() * 0.5, 0.8 + rand() * 0.35, 1.0 + rand() * 0.35);
     mesh.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
-    mesh.userData.spin = new THREE.Vector3((rand() - 0.5) * 0.22, (rand() - 0.5) * 0.28, (rand() - 0.5) * 0.22);
+    mesh.userData.spin = new THREE.Vector3((rand() - 0.5) * 0.18, (rand() - 0.5) * 0.24, (rand() - 0.5) * 0.18);
     rocks.push(mesh);
   }
-  for (let i = 0; i < 6; i++) { // smaller foreground shards for depth
-    const r = 0.35 + rand() * 0.45;
-    const mesh = new THREE.Mesh(makeFracturedRock(r, 1, 500 + i * 23.7), mat);
-    place(mesh, 13, 20);
-    mesh.scale.set(1.4 + rand() * 0.8, 0.7 + rand() * 0.4, 1.0 + rand() * 0.5);
+  for (let i = 0; i < 6; i++) { // small mid-range shards for depth
+    const r = 0.3 + rand() * 0.35;
+    const mesh = new THREE.Mesh(makeFracturedRock(r, 2, 500 + i * 23.7), mat);
+    place(mesh, 24, 34);
+    mesh.scale.set(1.2 + rand() * 0.4, 0.8 + rand() * 0.3, 1.0 + rand() * 0.3);
     mesh.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
-    mesh.userData.spin = new THREE.Vector3((rand() - 0.5) * 0.3, (rand() - 0.5) * 0.35, (rand() - 0.5) * 0.3);
+    mesh.userData.spin = new THREE.Vector3((rand() - 0.5) * 0.25, (rand() - 0.5) * 0.3, (rand() - 0.5) * 0.25);
     rocks.push(mesh);
   }
   return rocks;
