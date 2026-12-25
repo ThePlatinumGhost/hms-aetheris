@@ -46,13 +46,14 @@ export function createEscort(materials, ship) {
 
   // ================= Stern astrolabe =================
   // Mount struts from the central nozzle cone out to the ring plane.
-  strut([-0.9, -0.4, -6.2], [-1.55, -0.35, -7.95], 0.09, M.brass);
-  strut([0.9, -0.4, -6.2], [1.55, -0.35, -7.95], 0.09, M.brass);
-  strut([0, -1.0, -6.2], [0, -0.7, -8.15], 0.09, M.brass);
-  strut([0, 1.0, -6.2], [0, 0.7, -8.15], 0.09, M.brass);
+  strut([-0.9, -0.4, -6.2], [-2.4, -0.5, -9.35], 0.09, M.brass);
+  strut([0.9, -0.4, -6.2], [2.4, -0.5, -9.35], 0.09, M.brass);
+  strut([0, -1.0, -6.2], [0, -0.95, -9.35], 0.09, M.brass);
+  strut([0, 1.0, -6.2], [0, 0.95, -9.35], 0.09, M.brass);
 
   const astro = new THREE.Group();
-  astro.position.set(0, 0, -8.6);
+  astro.position.set(0, 0, -9.4);
+  astro.scale.setScalar(1.4);
   ship.add(astro);
 
   // Outer ring + instanced spokes + instanced rim beacons (one spin group).
@@ -84,6 +85,24 @@ export function createEscort(materials, ship) {
   }
   beacons.castShadow = false;
   spinOuter.add(beacons);
+
+  // Counter-rotating halo ring just outside the outer ring.
+  const spinHalo = new THREE.Group();
+  astro.add(spinHalo);
+  const haloRing = new THREE.Mesh(new THREE.TorusGeometry(2.25, 0.045, 8, 56), M.copper);
+  haloRing.castShadow = true;
+  spinHalo.add(haloRing);
+  const haloBeacons = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 10, 8), rimBeaconMat, 6);
+  for (let i = 0; i < 6; i++) {
+    const th = (i / 6) * Math.PI * 2;
+    dummy.position.set(Math.cos(th) * 2.25, Math.sin(th) * 2.25, 0);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    haloBeacons.setMatrixAt(i, dummy.matrix);
+  }
+  haloBeacons.castShadow = false;
+  spinHalo.add(haloBeacons);
 
   // Precessing mid ring.
   const tiltMid = new THREE.Group();
@@ -156,7 +175,10 @@ export function createEscort(materials, ship) {
     { ...buildDrone(), cx: 0, cy: 2.2, cz: 0, rx: 8.5, rz: 9.5, speed: 0.16, phase: 0.6, prev: null, prevYaw: 0 },
     { ...buildDrone(), cx: 0, cy: -2.6, cz: 0, rx: 8.0, rz: 9.0, speed: -0.13, phase: 3.4, prev: null, prevYaw: 0 },
   ];
-  for (const d of drones) ship.add(d.group);
+  for (const d of drones) {
+    d.group.scale.setScalar(1.45);
+    ship.add(d.group);
+  }
 
   function updateDrone(d, dt, elapsed) {
     const a = d.phase + elapsed * d.speed;
@@ -187,6 +209,7 @@ export function createEscort(materials, ship) {
       // Astrolabe: outer ring spins, mid/inner rings precess on independent
       // axes, hub breathes.
       spinOuter.rotation.z += dt * 0.6;
+      spinHalo.rotation.z -= dt * 0.85;
       tiltMid.rotation.x = Math.sin(elapsed * 0.4) * 0.5;
       tiltMid.rotation.y = Math.cos(elapsed * 0.3) * 0.45;
       tiltInner.rotation.x = Math.sin(elapsed * 0.55 + 1.2) * 0.6;
