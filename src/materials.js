@@ -10,39 +10,50 @@ export function createMaterials() {
   const T = createTextures();
 
   const hullIron = new THREE.MeshStandardMaterial({
-    color: 0xdde2e8,
+    color: 0x9fb0c2,
     map: T.ironMap,
     bumpMap: T.ironBump,
     bumpScale: 0.6,
-    metalness: 0.85,
-    roughness: 0.42,
+    roughnessMap: T.ironRough,
+    metalness: 0.82,
+    roughness: 1.0,
+    envMapIntensity: 0.55,
   });
 
+  // Burnished brass: golden, polished streaks, strong reflections.
   const brass = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
+    color: 0xffd98a,
     map: T.brassMap,
     bumpMap: T.brassBump,
-    bumpScale: 0.25,
-    metalness: 0.9,
-    roughness: 0.3,
+    bumpScale: 0.22,
+    roughnessMap: T.brassRough,
+    metalness: 0.95,
+    roughness: 1.0,
+    envMapIntensity: 1.35,
   });
 
+  // Aged brass: dull grey-green patina, matte, weak reflections.
   const agedBrass = new THREE.MeshStandardMaterial({
-    color: 0xa8946e,
+    color: 0x8f957e,
     map: T.brassMap,
     bumpMap: T.brassBump,
-    bumpScale: 0.3,
-    metalness: 0.85,
-    roughness: 0.46,
+    bumpScale: 0.32,
+    roughnessMap: T.brassRough,
+    metalness: 0.78,
+    roughness: 1.0,
+    envMapIntensity: 0.5,
   });
 
+  // Hammered copper: rosy red-orange, dimpled, mid roughness.
   const copper = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
+    color: 0xff9a66,
     map: T.copperMap,
     bumpMap: T.copperBump,
-    bumpScale: 0.45,
-    metalness: 0.9,
-    roughness: 0.32,
+    bumpScale: 0.55,
+    roughnessMap: T.copperRough,
+    metalness: 0.92,
+    roughness: 1.0,
+    envMapIntensity: 0.95,
   });
 
   const mahogany = new THREE.MeshStandardMaterial({

@@ -189,6 +189,65 @@ function drawCopperBump(ctx, S) {
   }
 }
 
+// ---- Roughness maps (grayscale: dark = smooth/polished, light = rough) ----
+function drawBrassRough(ctx, S) {
+  const rand = rng(9001);
+  ctx.fillStyle = '#4d4d4d'; ctx.fillRect(0, 0, S, S); // polished base
+  for (let i = 0; i < 1200; i++) {
+    const y = rand() * S;
+    ctx.strokeStyle = rand() < 0.5 ? `rgba(30,30,30,${0.15 + rand() * 0.25})` : `rgba(170,170,170,${0.1 + rand() * 0.25})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(rand() * S, y); ctx.lineTo(rand() * S + 120, y); ctx.stroke();
+  }
+  for (let i = 0; i < 30; i++) { // dull patina patches
+    const x = rand() * S, y = rand() * S, r = 18 + rand() * 46;
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+    g.addColorStop(0, 'rgba(200,200,200,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawCopperRough(ctx, S) {
+  const rand = rng(9002);
+  ctx.fillStyle = '#8c8c8c'; ctx.fillRect(0, 0, S, S); // hammered, mid-rough
+  const step = 42;
+  for (let y = step / 2; y < S + step; y += step) {
+    for (let x = step / 2; x < S + step; x += step) {
+      const cx = x + (rand() - 0.5) * 12, cy = y + (rand() - 0.5) * 12, r = 15 + rand() * 6;
+      const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+      g.addColorStop(0, 'rgba(60,60,60,0.8)'); g.addColorStop(0.6, 'rgba(160,160,160,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  for (let i = 0; i < 16; i++) { // oxidized green-grey dull spots
+    const x = rand() * S, y = rand() * S, r = 14 + rand() * 36;
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+    g.addColorStop(0, 'rgba(215,215,215,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawIronRough(ctx, S) {
+  const rand = rng(9003);
+  ctx.fillStyle = '#a6a6a6'; ctx.fillRect(0, 0, S, S); // worn matte iron
+  const plate = 128;
+  for (let i = 0; i <= S; i += plate) {
+    ctx.strokeStyle = 'rgba(40,40,40,0.8)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, S); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(S, i); ctx.stroke();
+  }
+  for (let i = 0; i < 1600; i++) {
+    const v = 110 + Math.floor(rand() * 110);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(rand() * S, rand() * S, 3, 3);
+  }
+  for (let i = 0; i < 24; i++) { // polished wear streaks
+    const y = rand() * S;
+    ctx.strokeStyle = `rgba(60,60,60,${0.2 + rand() * 0.3})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(rand() * S, y); ctx.lineTo(rand() * S + 140, y); ctx.stroke();
+  }
+}
+
 // ---- Mahogany deck trim (albedo) ----
 function drawMahoganyColor(ctx, S) {
   const rand = rng(99);
@@ -233,6 +292,9 @@ export function createTextures() {
     brassBump: toTexture(makeCanvas(512, drawBrassBump), { repeat: [2, 2] }),
     copperMap: toTexture(makeCanvas(512, drawCopperColor), { srgb: true, repeat: [2, 2] }),
     copperBump: toTexture(makeCanvas(512, drawCopperBump), { repeat: [2, 2] }),
+    brassRough: toTexture(makeCanvas(512, drawBrassRough), { repeat: [2, 2] }),
+    copperRough: toTexture(makeCanvas(512, drawCopperRough), { repeat: [2, 2] }),
+    ironRough: toTexture(makeCanvas(512, drawIronRough), { repeat: [3, 2] }),
     mahoganyMap: toTexture(makeCanvas(512, drawMahoganyColor), { srgb: true, repeat: [2, 1] }),
     windowEmissive: toTexture(makeCanvas(256, drawWindowEmissive), { srgb: true, repeat: [4, 1] }),
   };
