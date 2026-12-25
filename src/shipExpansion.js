@@ -38,9 +38,9 @@ export function createExpansion(materials, ship) {
   }
 
   const membrane = new THREE.MeshStandardMaterial({
-    color: 0xffb45e, emissive: 0xff8a1e, emissiveIntensity: 0.22,
-    transparent: true, opacity: 0.27, depthWrite: false,
-    side: THREE.DoubleSide, metalness: 0.1, roughness: 0.35,
+    color: 0xffa93d, emissive: 0xff8a1e, emissiveIntensity: 0.55,
+    transparent: true, opacity: 0.78, depthWrite: true,
+    side: THREE.DoubleSide, metalness: 0.15, roughness: 0.42,
   });
   const teslaMat = new THREE.MeshStandardMaterial({
     color: 0x0a2a33, emissive: 0x7ef2ff, emissiveIntensity: 1.6,
@@ -232,8 +232,8 @@ export function createExpansion(materials, ship) {
   // Tall, cambered, petal-shaped translucent amber panels on twin dihedral
   // spars, rising ABOVE the hull. Scalloped geometry is generated once and
   // instanced (10 panels) so the wings read as sails, not solar-panel boxes.
-  const PANEL_W = 1.45, PANEL_H = 2.3;
-  const WAVE_AMP = 0.18;
+  const PANEL_W = 1.75, PANEL_H = 2.75;
+  const WAVE_AMP = 0.22;
   const smooth01 = (x) => {
     const t = Math.min(1, Math.max(0, x));
     return t * t * (3 - 2 * t);
@@ -252,8 +252,8 @@ export function createExpansion(materials, ship) {
   }
   // Domed camber with a raised central spine ridge along the long axis.
   function panelZ(u, v) {
-    const dome = 0.18 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
-    const spine = 0.13 * Math.exp(-Math.pow((u - 0.5) / 0.13, 2)) * Math.sin(Math.PI * v);
+    const dome = 0.24 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
+    const spine = 0.18 * Math.exp(-Math.pow((u - 0.5) / 0.13, 2)) * Math.sin(Math.PI * v);
     return dome + spine;
   }
   function panelPoint(u, v, zOff = 0) {
@@ -286,23 +286,23 @@ export function createExpansion(materials, ship) {
     for (let i = 1; i <= N; i++) pts.push(panelPoint(1, 1 - i / N, 0.02));
     for (let i = 1; i <= N; i++) pts.push(panelPoint(1 - i / N, 0, 0.02));
     for (let i = 1; i < N; i++) pts.push(panelPoint(0, i / N, 0.02));
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 96, 0.05, 6, true);
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 96, 0.085, 8, true);
   }
   // Camber-following lattice ribs (cross = fixed v, side = fixed u).
   function crossRibGeo(v0) {
     const pts = [];
-    for (let i = 0; i <= 8; i++) pts.push(panelPoint(i / 8, v0, 0.045));
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.035, 6);
+    for (let i = 0; i <= 8; i++) pts.push(panelPoint(i / 8, v0, 0.06));
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.06, 8);
   }
   function sideRibGeo(u0) {
     const pts = [];
-    for (let i = 0; i <= 8; i++) pts.push(panelPoint(u0, i / 8, 0.045));
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.035, 6);
+    for (let i = 0; i <= 8; i++) pts.push(panelPoint(u0, i / 8, 0.06));
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.06, 8);
   }
   function spineRibGeo() {
     const pts = [];
-    for (let i = 0; i <= 10; i++) pts.push(panelPoint(0.5, i / 10, 0.05));
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.05, 6);
+    for (let i = 0; i <= 10; i++) pts.push(panelPoint(0.5, i / 10, 0.07));
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.075, 8);
   }
   const panelGeo = scallopPanelGeo();
   const sailPanels = new THREE.InstancedMesh(panelGeo, membrane, 18);
@@ -315,12 +315,12 @@ export function createExpansion(materials, ship) {
     // Twin dihedral spars rising well above the hull line (y 0.6 -> 3.3)
     const root = [s * 1.6, 0.6, 1.1], tipPt = [s * 10.6, 3.35, 1.1];
     const root2 = [s * 1.6, 0.6, 2.5], tipPt2 = [s * 9.9, 3.1, 2.5];
-    strut(root, tipPt, 0.09, M.brass);
-    strut(root2, tipPt2, 0.09, M.brass);
+    strut(root, tipPt, 0.14, M.brass);
+    strut(root2, tipPt2, 0.14, M.brass);
     for (const t of [0.25, 0.5, 0.75]) {
-      strut(lerp3(root, tipPt, t), lerp3(root2, tipPt2, t), 0.05, M.brass);
+      strut(lerp3(root, tipPt, t), lerp3(root2, tipPt2, t), 0.08, M.brass);
     }
-    strut([s * 1.5, -0.3, 1.8], [s * 4.5, 1.6, 1.8], 0.07, M.brass); // under-brace
+    strut([s * 1.5, -0.3, 1.8], [s * 4.5, 1.6, 1.8], 0.10, M.brass); // under-brace
     // Five cambered scalloped panels along the span, tilted to face up/out
     for (let k = 0; k < 5; k++) {
       const t = 0.14 + k * 0.2;
@@ -343,12 +343,12 @@ export function createExpansion(materials, ship) {
     // filigree assembly instead of one flat row of panels.
     const upRoot = [s * 1.9, 1.35, 1.1], upTip = [s * 8.9, 4.55, 1.1];
     const upRoot2 = [s * 1.9, 1.35, 2.5], upTip2 = [s * 8.3, 4.3, 2.5];
-    strut(upRoot, upTip, 0.06, M.brass);
-    strut(upRoot2, upTip2, 0.06, M.brass);
+    strut(upRoot, upTip, 0.10, M.brass);
+    strut(upRoot2, upTip2, 0.10, M.brass);
     for (const t of [0.33, 0.66]) {
-      strut(lerp3(upRoot, upTip, t), lerp3(upRoot2, upTip2, t), 0.04, M.brass);
+      strut(lerp3(upRoot, upTip, t), lerp3(upRoot2, upTip2, t), 0.06, M.brass);
     }
-    strut([s * 2.6, 0.6, 1.8], [s * 4.0, 2.5, 1.8], 0.05, M.brass); // brace into lower tier
+    strut([s * 2.6, 0.6, 1.8], [s * 4.0, 2.5, 1.8], 0.08, M.brass); // brace into lower tier
     for (let k = 0; k < 4; k++) {
       const t = 0.18 + k * 0.22;
       const px = lerp3(upRoot, upTip, t)[0], py = lerp3(upRoot, upTip, t)[1];
