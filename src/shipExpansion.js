@@ -181,8 +181,9 @@ export function createExpansion(materials, ship) {
     strut([s * 1.0, 1.95, -3.6], [s * 0.85, 3.05, -3.6], 0.045, M.brass);
   }
   add(cyl(0.85, 1.25, 0.35, 18), M.agedBrass, 0, 3.1, -4.4);
-  const lanterns = new THREE.InstancedMesh(sph(0.1, 10, 8), M.warmGlass, 4);
-  [[-0.8, 2.85, -5.15], [0.8, 2.85, -5.15], [-0.8, 2.85, -3.65], [0.8, 2.85, -3.65]]
+  const lanterns = new THREE.InstancedMesh(sph(0.1, 10, 8), M.warmGlass, 6);
+  [[-0.8, 2.85, -5.15], [0.8, 2.85, -5.15], [-0.8, 2.85, -3.65], [0.8, 2.85, -3.65],
+   [-9.6, 5.42, 1.1], [9.6, 5.42, 1.1]]
     .forEach(([x, y, z], i) => {
       dummy.position.set(x, y, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
       dummy.updateMatrix(); lanterns.setMatrixAt(i, dummy.matrix);
@@ -304,11 +305,11 @@ export function createExpansion(materials, ship) {
     return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.05, 6);
   }
   const panelGeo = scallopPanelGeo();
-  const sailPanels = new THREE.InstancedMesh(panelGeo, membrane, 10);
-  const sailRim = new THREE.InstancedMesh(rimGeo(), M.brass, 10);
-  const sailSpine = new THREE.InstancedMesh(spineRibGeo(), M.brass, 10);
-  const sailCross = [0.25, 0.5, 0.75].map((v0) => new THREE.InstancedMesh(crossRibGeo(v0), M.brass, 10));
-  const sailSides = [0.25, 0.75].map((u0) => new THREE.InstancedMesh(sideRibGeo(u0), M.brass, 10));
+  const sailPanels = new THREE.InstancedMesh(panelGeo, membrane, 18);
+  const sailRim = new THREE.InstancedMesh(rimGeo(), M.brass, 18);
+  const sailSpine = new THREE.InstancedMesh(spineRibGeo(), M.brass, 18);
+  const sailCross = [0.25, 0.5, 0.75].map((v0) => new THREE.InstancedMesh(crossRibGeo(v0), M.brass, 18));
+  const sailSides = [0.25, 0.75].map((u0) => new THREE.InstancedMesh(sideRibGeo(u0), M.brass, 18));
   let panelIdx = 0;
   for (const s of [-1, 1]) {
     // Twin dihedral spars rising well above the hull line (y 0.6 -> 3.3)
@@ -337,6 +338,33 @@ export function createExpansion(materials, ship) {
       for (const im of sailSides) im.setMatrixAt(panelIdx, dummy.matrix);
       panelIdx++;
     }
+    // Second tier: a raised, shorter spar pair with four smaller scalloped
+    // panels set higher and slightly aft, so each wing reads as a two-tier
+    // filigree assembly instead of one flat row of panels.
+    const upRoot = [s * 1.9, 1.35, 1.1], upTip = [s * 8.9, 4.55, 1.1];
+    const upRoot2 = [s * 1.9, 1.35, 2.5], upTip2 = [s * 8.3, 4.3, 2.5];
+    strut(upRoot, upTip, 0.06, M.brass);
+    strut(upRoot2, upTip2, 0.06, M.brass);
+    for (const t of [0.33, 0.66]) {
+      strut(lerp3(upRoot, upTip, t), lerp3(upRoot2, upTip2, t), 0.04, M.brass);
+    }
+    strut([s * 2.6, 0.6, 1.8], [s * 4.0, 2.5, 1.8], 0.05, M.brass); // brace into lower tier
+    for (let k = 0; k < 4; k++) {
+      const t = 0.18 + k * 0.22;
+      const px = lerp3(upRoot, upTip, t)[0], py = lerp3(upRoot, upTip, t)[1];
+      const pz = lerp3(upRoot, upTip, t)[2] + 0.7;
+      dummy.position.set(px, py, pz);
+      dummy.rotation.set(-0.5, s * -0.12, s * 0.28);
+      dummy.scale.set(0.72, 0.72, 1);
+      dummy.updateMatrix();
+      sailPanels.setMatrixAt(panelIdx, dummy.matrix);
+      sailRim.setMatrixAt(panelIdx, dummy.matrix);
+      sailSpine.setMatrixAt(panelIdx, dummy.matrix);
+      for (const im of sailCross) im.setMatrixAt(panelIdx, dummy.matrix);
+      for (const im of sailSides) im.setMatrixAt(panelIdx, dummy.matrix);
+      panelIdx++;
+    }
+    dummy.scale.set(1, 1, 1); // reset for the tip lantern below
     // Raised tip lantern on a finial mast at the wing tip
     const finial = add(cyl(0.05, 0.07, 0.8, 8), M.brass, s * 10.4, 3.6, 1.8);
     finial.rotation.z = s * -0.18;
