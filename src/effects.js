@@ -53,12 +53,12 @@ const plumeFrag = /* glsl */ `
     // Secondary slow axial bands for texture.
     float bands = 0.8 + 0.2 * sin(vT * 26.0 - uTime * 13.0 + uSeed * 3.0);
     float flick = 0.85 + 0.15 * sin(uTime * 22.0 + uSeed * 7.0);
-    // Fresnel-ish silhouette: bright at the rim (silhouette), softer center.
+    // Volumetric core: brightest looking straight through the plume, soft rim.
     vec3 n = vNormal / max(length(vNormal), 1e-4);
     vec3 v = vViewDir / max(length(vViewDir), 1e-4);
     float ndv = abs(dot(n, v));
     float rim = pow(max(1.0 - ndv, 1e-4), 1.5);
-    float edge = mix(0.35, 1.0, rim);
+    float edge = mix(1.0, 0.45, rim);
     float alpha = clamp(axial * tipFade * helix * bands * flick * edge * uIntensity, 0.0, 1.0);
     // HDR-boost near the nozzle so bloom catches a hot core, not the tail.
     vec3 col = uColor * (0.9 + 1.6 * pow(max(1.0 - vT, 1e-4), 2.0));
@@ -186,23 +186,33 @@ export function createEffects(scene, shipData) {
   const plumes = [];
   const nozzleDiscs = [];
   const addPlumeSet = (x, y, exitZ, rNozzle, seed, grand = false) => {
+    // Hot radial glow disc igniting the plume from the nozzle lip.
+    const disc = makeNozzleDisc(rNozzle * 0.98, 0x9ff3ff, seed);
+    disc.position.set(x, y, exitZ - 0.04);
+    ship.add(disc);
+    nozzleDiscs.push(disc);
     let halo = null;
     if (grand) {
-      halo = makePlume(7.2, rNozzle * 1.35, rNozzle * 0.32, 0x18c8ff, 0.14, seed, 1.4);
-      halo.position.set(x, y, exitZ - 7.2 / 2 + 0.15);
+      halo = makePlume(8.4, rNozzle * 1.5, rNozzle * 0.35, 0x18c8ff, 0.20, seed, 1.4);
+      halo.position.set(x, y, exitZ - 8.4 / 2 + 0.15);
       ship.add(halo);
     }
-    const outer = makePlume(5.6, rNozzle, rNozzle * 0.22, 0x18c8ff, 0.30, seed + 0.6, 1.0);
-    outer.position.set(x, y, exitZ - 5.6 / 2 + 0.1);
+    const outer = makePlume(6.4, rNozzle * 1.15, rNozzle * 0.24, 0x18c8ff, 0.55, seed + 0.6, 1.0);
+    outer.position.set(x, y, exitZ - 6.4 / 2 + 0.1);
     ship.add(outer);
-    const core = makePlume(3.4, rNozzle * 0.55, rNozzle * 0.08, 0xbffbff, 0.85, seed + 1.7, 0.7);
-    core.position.set(x, y, exitZ - 3.4 / 2 + 0.05);
+    const core = makePlume(4.2, rNozzle * 0.62, rNozzle * 0.09, 0xcffcff, 1.0, seed + 1.7, 0.7);
+    core.position.set(x, y, exitZ - 4.2 / 2 + 0.05);
     ship.add(core);
     plumes.push({ halo, outer, core, seed });
   };
   addPlumeSet(-2.65, -0.15, -5.12, 0.92, 0.3);
   addPlumeSet(2.65, -0.15, -5.12, 0.92, 2.1);
   addPlumeSet(0, 0, -7.42, 1.6, 4.4, true);
+
+  // Cyan engine-bounce light washing the stern hardware in exhaust glow.
+  const engineLight = new THREE.PointLight(0x4ee8ff, 60, 14, 2);
+  engineLight.position.set(0, 0.2, -8.6);
+  ship.add(engineLight);
 
   // ---- Turbine fans inside the nozzles ----
   const fans = [];
@@ -292,6 +302,7 @@ export function createEffects(scene, shipData) {
         }
       }
       for (const d of nozzleDiscs) d.material.uniforms.uTime.value = elapsed;
+      engineLight.intensity = 50 + 20 * Math.sin(elapsed * 9.0) + 12 * Math.sin(elapsed * 23.0);
 
       // Ember drift: stream aft (-Z) with a lazy sinusoidal wobble
       const arr = pGeo.attributes.position.array;
