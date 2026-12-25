@@ -239,16 +239,27 @@ export function createShip(materials) {
   }
 
   // ---- Portholes: brass rings + warm glass along both flanks ----
+  // Instanced (2 meshes, 12 instances each) instead of 24 individual meshes.
+  const portZ = [-3.5, -2.2, -0.9, 0.4, 1.7, 3.0];
+  const phRings = new THREE.InstancedMesh(new THREE.TorusGeometry(0.17, 0.045, 8, 16), M.brass, portZ.length * 2);
+  const phGlass = new THREE.InstancedMesh(cyl(0.15, 0.15, 0.06, 14), M.warmGlassDim, portZ.length * 2);
+  const phDummy = new THREE.Object3D();
+  let phi = 0;
   for (const s of [-1, 1]) {
-    for (const z of [-3.5, -2.2, -0.9, 0.4, 1.7, 3.0]) {
-      const x = s * 1.5;
-      const ring = add(new THREE.TorusGeometry(0.17, 0.045, 8, 16), M.brass, x, 0.35, z);
-      ring.rotation.y = Math.PI / 2;
-      const glass = add(cyl(0.15, 0.15, 0.06, 14), M.warmGlassDim, x + s * -0.02, 0.35, z);
-      glass.rotation.z = Math.PI / 2;
-      glass.castShadow = false;
+    for (const z of portZ) {
+      phDummy.position.set(s * 1.5, 0.35, z);
+      phDummy.rotation.set(0, Math.PI / 2, 0);
+      phDummy.scale.set(1, 1, 1);
+      phDummy.updateMatrix(); phRings.setMatrixAt(phi, phDummy.matrix);
+      phDummy.position.set(s * 1.48, 0.35, z);
+      phDummy.rotation.set(0, 0, Math.PI / 2);
+      phDummy.updateMatrix(); phGlass.setMatrixAt(phi, phDummy.matrix);
+      phi++;
     }
   }
+  phRings.castShadow = true;
+  phGlass.castShadow = false;
+  ship.add(phRings, phGlass);
 
   // ---- Copper pipe runs curving along the hull flanks ----
   for (const s of [-1, 1]) {
