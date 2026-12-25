@@ -5,6 +5,7 @@ import { createEnvironment } from './environment.js';
 import { createShip } from './ship.js';
 import { createExpansion } from './shipExpansion.js';
 import { createEngineBay } from './engineBay.js';
+import { createSpire } from './spire.js';
 import { createEffects } from './effects.js';
 import { createPostFX } from './postfx.js';
 
@@ -17,6 +18,7 @@ export function buildScene(renderer, camera) {
   const shipData = createShip(materials);
   scene.add(shipData.group);
   const expansion = createExpansion(materials, shipData.group);
+  const spire = createSpire(materials, shipData.group);
   createEngineBay(materials, shipData);
 
   const effects = createEffects(scene, shipData);
@@ -31,6 +33,7 @@ export function buildScene(renderer, camera) {
       environment.update(dt, elapsed);
       effects.update(dt, elapsed);
       expansion.update(dt, elapsed);
+      spire.update(dt, elapsed);
     },
   };
 }
