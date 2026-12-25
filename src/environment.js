@@ -633,9 +633,9 @@ function makeFracturedRock(radius, detail, seed) {
   }
   // Per-face warm/cool/dark tint so each facet reads as a distinct crystal.
   const colors = new Float32Array(pos.count * 3);
-  const cWarm = new THREE.Color(0.72, 0.60, 0.47);
-  const cCool = new THREE.Color(0.55, 0.58, 0.64);
-  const cDark = new THREE.Color(0.38, 0.34, 0.30);
+  const cWarm = new THREE.Color(1.05, 0.88, 0.68);
+  const cCool = new THREE.Color(0.80, 0.84, 0.92);
+  const cDark = new THREE.Color(0.58, 0.52, 0.46);
   const tmp = new THREE.Color();
   for (let f = 0; f < pos.count; f += 3) {
     const cx = (pos.getX(f) + pos.getX(f + 1) + pos.getX(f + 2)) / 3;
@@ -645,7 +645,7 @@ function makeFracturedRock(radius, detail, seed) {
     const t2 = fbm3(cx * 3.1 + seed * 6.1, cy * 3.1 + seed * 12.3, cz * 3.1 + seed * 2.7, 2);
     tmp.copy(cWarm).lerp(cCool, THREE.MathUtils.clamp((t1 - 0.35) * 1.6, 0, 1));
     tmp.lerp(cDark, THREE.MathUtils.clamp((0.5 - t2) * 1.4, 0, 0.6));
-    const b = 0.78 + t2 * 0.45;
+    const b = 0.95 + t2 * 0.55;
     for (let j = 0; j < 3; j++) {
       colors[(f + j) * 3] = tmp.r * b;
       colors[(f + j) * 3 + 1] = tmp.g * b;
@@ -663,13 +663,15 @@ function createAsteroids() {
   const mat = new THREE.MeshStandardMaterial({
     map,
     bumpMap,
-    bumpScale: 0.7,
+    bumpScale: 1.1,
     vertexColors: true,
-    color: 0xffffff,
-    roughness: 0.97,
-    metalness: 0.0,
+    color: 0xfff2dd,
+    roughness: 0.92,
+    metalness: 0.08,
     flatShading: true,
-    envMapIntensity: 0.35,
+    envMapIntensity: 1.0,
+    emissive: 0x241a10,
+    emissiveIntensity: 0.55,
   });
   // Keep the planet's sightline (hero backdrop) clear of rock occluders.
   const planetDir = new THREE.Vector3(-38, 7.5, -48).normalize();
