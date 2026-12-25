@@ -40,6 +40,7 @@ PROGRESS_FILE = ROOT / "PROGRESS.md"
 
 PROTECTED_FILES = {
     "loop.py",
+    "preview.py",
     "verify.mjs",
     "spec.md",
     "progress.md",
@@ -107,13 +108,30 @@ def rollback_working_tree():
 
 
 def git_commit_iteration(iter_num: int, summary: str) -> str:
-    run_cmd(["git", "add", "src", "index.html"])
+    run_cmd(["git", "add", "src", "index.html", "PROGRESS.md"])
     clean_msg = re.sub(r"[\r\n]+", " ", summary).strip()[:90]
     code, out, err = run_cmd(["git", "commit", "-m", f"iter {iter_num:03d}: {clean_msg}"])
     if code != 0:
         return f"(no-commit: {err or out})"
     _, sha, _ = run_cmd(["git", "rev-parse", "--short", "HEAD"])
     return sha
+
+
+def git_push_origin() -> bool:
+    """Pushes to origin if a remote is configured (non-fatal if offline)."""
+    code, remotes, _ = run_cmd(["git", "remote"])
+    if code != 0 or "origin" not in remotes.splitlines():
+        return False
+    try:
+        pcode, _, err = run_cmd(["git", "push"], timeout=45)
+        if pcode == 0:
+            log("  [PUSH] Push automatico su GitHub completato (GitHub Pages in aggiornamento).")
+            return True
+        log(f"  [PUSH WARN] Push automatico non riuscito (verrà riprovato al prossimo KEEP): {err[:160]}")
+        return False
+    except Exception as e:
+        log(f"  [PUSH WARN] Push automatico saltato: {e}")
+        return False
 
 
 def has_code_changes() -> bool:
@@ -561,6 +579,7 @@ def run_single_iteration(
     max_ctx_tokens: int,
     timeout: int,
     use_judge: bool,
+    auto_push: bool,
     baseline_metrics: dict | None,
 ) -> tuple[bool, dict | None]:
     """Runs one fresh-context iteration. Returns (kept, latest_metrics)."""
@@ -742,12 +761,14 @@ def run_single_iteration(
         )
 
     if decision == "KEEP":
-        sha = git_commit_iteration(iter_num, summary)
         HISTORY_DIR.mkdir(parents=True, exist_ok=True)
         shutil.copy2(CANDIDATE_SHOT, CURRENT_SHOT)
         shutil.copy2(CANDIDATE_SHOT, HISTORY_DIR / f"iter_{iter_num:03d}.png")
         update_progress_md(iter_num, phase, "KEEP", summary, judge)
-        log(f"  [KEEP] Commit {sha} salvato + screenshot in shots/history/iter_{iter_num:03d}.png")
+        sha = git_commit_iteration(iter_num, summary)
+        log(f"  [KEEP] Commit {sha} salvato (incluso PROGRESS.md) + screenshot in shots/history/iter_{iter_num:03d}.png")
+        if auto_push:
+            git_push_origin()
         return True, last_verify.get("metrics")
     else:
         log("  [ROLLBACK] Scartato dal Giudice Visivo -> torno alla versione precedente.")
@@ -767,6 +788,7 @@ def main():
     parser.add_argument("--max-ctx-tokens", type=int, default=42000, help="Soft context cap below 64k (default: 42000)")
     parser.add_argument("--timeout", type=int, default=900, help="HTTP timeout per call in seconds (default: 900 = 15 min)")
     parser.add_argument("--no-judge", action="store_true", help="Disable BEFORE/AFTER visual judge")
+    parser.add_argument("--no-push", action="store_true", help="Disable automatic git push after each KEEP")
     args = parser.parse_args()
 
     duration_sec = args.minutes * 60.0 if args.minutes > 0 else args.hours * 3600.0
@@ -787,7 +809,11 @@ def main():
         sys.exit(1)
 
     log(f"Modello rilevato: {model}")
-    log(f"Durata impostata: {duration_sec / 60:.1f} minuti | Giudice visivo: {'ON' if not args.no_judge else 'OFF'}")
+    log(
+        f"Durata impostata: {duration_sec / 60:.1f} minuti | "
+        f"Giudice visivo: {'ON' if not args.no_judge else 'OFF'} | "
+        f"Auto-push GitHub: {'ON' if not args.no_push else 'OFF'}"
+    )
 
     # Baseline verification
     log("Eseguo verifica baseline iniziale (shots/current.png)...")
@@ -831,6 +857,7 @@ def main():
                 max_ctx_tokens=args.max_ctx_tokens,
                 timeout=args.timeout,
                 use_judge=not args.no_judge,
+                auto_push=not args.no_push,
                 baseline_metrics=baseline_metrics,
             )
             total_count += 1
