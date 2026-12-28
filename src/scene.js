@@ -8,6 +8,7 @@ import { createEngineBay } from './engineBay.js';
 import { createSpire } from './spire.js';
 import { createEscort } from './escort.js';
 import { createDorsalSpine } from './dorsalSpine.js';
+import { createKeelGondola } from './keelGondola.js';
 import { createEffects } from './effects.js';
 import { createPostFX } from './postfx.js';
 
@@ -23,6 +24,7 @@ export function buildScene(renderer, camera) {
   const spire = createSpire(materials, shipData.group);
   const escort = createEscort(materials, shipData.group);
   const dorsalSpine = createDorsalSpine(materials, shipData.group);
+  const keelGondola = createKeelGondola(materials, shipData.group);
   createEngineBay(materials, shipData);
 
   const effects = createEffects(scene, shipData);
@@ -40,6 +42,7 @@ export function buildScene(renderer, camera) {
       spire.update(dt, elapsed);
       escort.update(dt, elapsed);
       dorsalSpine.update(dt, elapsed);
+      keelGondola.update(dt, elapsed);
     },
   };
 }
