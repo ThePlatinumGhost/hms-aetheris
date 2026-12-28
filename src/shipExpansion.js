@@ -37,10 +37,57 @@ export function createExpansion(materials, ship) {
     return m;
   }
 
+  // Procedural sailcloth: quilted amber canvas with rib-shadow stripes
+  // aligned to the brass cross/spine ribs, woven noise and stitched seams,
+  // so membranes read as fabric sails, not flat gold frames.
+  function makeSailCloth() {
+    const S = 512;
+    const cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const ctx = cv.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, S);
+    grad.addColorStop(0, '#ffcf7a'); grad.addColorStop(0.5, '#ffa93d');
+    grad.addColorStop(1, '#ff9a2e');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, S, S);
+    // woven cloth noise
+    for (let y = 0; y < S; y += 3) for (let x = 0; x < S; x += 3) {
+      const n = (Math.sin(x * 1.7 + y * 0.9) + Math.cos(x * 0.4 - y * 1.3)) * 0.5 + 0.5;
+      ctx.fillStyle = n > 0.62 ? 'rgba(255,220,150,0.10)' : 'rgba(120,50,0,0.08)';
+      ctx.fillRect(x, y, 3, 3);
+    }
+    // soft warm patches for tonal variation
+    for (let i = 0; i < 22; i++) {
+      ctx.beginPath();
+      ctx.fillStyle = i % 2 ? 'rgba(255,180,80,0.10)' : 'rgba(140,60,10,0.10)';
+      ctx.ellipse(Math.random() * S, Math.random() * S, 40 + Math.random() * 70, 30 + Math.random() * 50, Math.random() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // rib shadows: dark bands + bright highlight at cross ribs (v .25/.5/.75)
+    for (const v of [0.25, 0.5, 0.75]) {
+      const y = Math.round(v * S);
+      ctx.fillStyle = 'rgba(90,35,0,0.42)'; ctx.fillRect(0, y - 9, S, 18);
+      ctx.fillStyle = 'rgba(255,230,170,0.35)'; ctx.fillRect(0, y + 9, S, 4);
+    }
+    // spine shadow along the central ridge (u .5)
+    const sx = Math.round(0.5 * S);
+    ctx.fillStyle = 'rgba(90,35,0,0.35)'; ctx.fillRect(sx - 12, 0, 24, S);
+    ctx.fillStyle = 'rgba(255,230,170,0.30)'; ctx.fillRect(sx + 12, 0, 4, S);
+    // stitched seam dashes along rib lines
+    ctx.strokeStyle = 'rgba(90,40,0,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
+    for (const v of [0.25, 0.5, 0.75]) { ctx.beginPath(); ctx.moveTo(0, v * S); ctx.lineTo(S, v * S); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, S); ctx.stroke();
+    ctx.setLineDash([]);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  const sailCloth = makeSailCloth();
   const membrane = new THREE.MeshStandardMaterial({
-    color: 0xffa93d, emissive: 0xff8a1e, emissiveIntensity: 0.55,
-    transparent: true, opacity: 0.78, depthWrite: true,
-    side: THREE.DoubleSide, metalness: 0.15, roughness: 0.42,
+    color: 0xffffff, map: sailCloth, bumpMap: sailCloth, bumpScale: 0.35,
+    emissive: 0xff8a1e, emissiveIntensity: 0.4,
+    transparent: true, opacity: 0.92, depthWrite: true,
+    side: THREE.DoubleSide, metalness: 0.1, roughness: 0.55,
   });
   const teslaMat = new THREE.MeshStandardMaterial({
     color: 0x0a2a33, emissive: 0x7ef2ff, emissiveIntensity: 1.6,
@@ -252,8 +299,8 @@ export function createExpansion(materials, ship) {
   }
   // Domed camber with a raised central spine ridge along the long axis.
   function panelZ(u, v) {
-    const dome = 0.24 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
-    const spine = 0.18 * Math.exp(-Math.pow((u - 0.5) / 0.13, 2)) * Math.sin(Math.PI * v);
+    const dome = 0.34 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
+    const spine = 0.22 * Math.exp(-Math.pow((u - 0.5) / 0.13, 2)) * Math.sin(Math.PI * v);
     return dome + spine;
   }
   function panelPoint(u, v, zOff = 0) {
@@ -262,11 +309,12 @@ export function createExpansion(materials, ship) {
   }
   function scallopPanelGeo() {
     const SEG = 14;
-    const pos = [], idx = [];
+    const pos = [], uv = [], idx = [];
     for (let j = 0; j <= SEG; j++) {
       for (let i = 0; i <= SEG; i++) {
         const p = panelPoint(i / SEG, j / SEG);
         pos.push(p.x, p.y, p.z);
+        uv.push(i / SEG, j / SEG);
       }
     }
     for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) {
@@ -275,6 +323,7 @@ export function createExpansion(materials, ship) {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx); g.computeVertexNormals();
     return g;
   }

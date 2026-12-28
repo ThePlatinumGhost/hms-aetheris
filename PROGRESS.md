@@ -2,11 +2,10 @@
 
 ## Current State
 - **Current Phase:** Phase 9 — Visual Polish, Framing & Optimization
-- **Last Iteration:** 47 (KEEP)
-- **Last Visual Score:** 7.2 -> 7.5/10
+- **Last Iteration:** 48 (KEEP)
+- **Last Visual Score:** 7.5 -> 7.7/10
 
 ## Completed Milestones (Latest 12)
-- Iter 027 [7.7 -> 7.9/10]: Enlarged the five keel observation bays (r 0.6→0.82) with a dedicated hot keel-glass material (emissive 3.0), bright inner glow orbs, double brass hoops, copper caps with finials, lowered hanging lanterns, and a bigger pendant at y≈-4.45 — ship height grew 10.32→10.71, verified clean (0 errors, 0 blown pixels, 550 draw calls).
 - Iter 028 [7.5 -> 7.8/10]: Added a raised second tier to the solar-sail wings: 4 smaller (0.72×) scalloped translucent panels per side on a higher twin-spar pair (tips reaching y≈4.55) with braces into the lower tier, reusing the existing instanced panel/rim/rib meshes (18 total instances, net +1 draw call for the instanced meshes) plus glowing tip beacons at the upper spar ends.
 - Iter 030 [7.5 -> 8.0/10]: Added src/spire.js: a Grand Aether-Spire rising from the observatory dome (tiered brass/copper shaft, instanced coil rings, glowing aether core in a brass cage, precessing gyroscopic rings, amber finial reaching y≈8.95), wired into scene.js with its own animation update — ship height grew 10.72→13.73 with zero errors and no blown pixels.
 - Iter 032 [7.4 -> 7.6/10]: Iteration 32 upgrade
@@ -18,11 +17,12 @@
 - Iter 040 [7.1 -> 7.4/10]: Added per-metal procedural roughness maps (polished brass, hammered copper, matte iron) and re-tuned tints/envMapIntensity/metalness so brass, copper, and gunmetal separate crisply — 31 textures, same 624 draw calls, 0 errors.
 - Iter 043 [7.1 -> 7.6/10]: Revived the dead nozzle-glow discs, boosted all three plume layers (longer, wider, brighter), flipped the plume shader to center-bright volumetric shading, and added a pulsing cyan engine-bounce light at the main nozzle.
 - Iter 047 [7.2 -> 7.5/10]: Thickened the solar-sail wings into substantial sails: membrane opacity 0.27→0.78 with depthWrite restored and emissive up, panels enlarged 1.45×2.3→1.75×2.75 with deeper camber, brass rims/ribs/spine tubes roughly doubled, and main/upper spars fattened — same instanced meshes, no new draw calls (627), 294k triangles, clean verify.
+- Iter 048 [7.5 -> 7.7/10]: Gave sail wings a distinct procedural quilted amber sailcloth texture (rib-shadow bands, stitched seams, camber shading) with proper panel UVs and deeper camber, so membranes read as fabric sails instead of empty gold frames — clean verify, same 627 draw calls.
 
 ## Latest Visual Critique & Next Priorities
-- **Critique:** The sail wings are modestly more substantial and opaque, especially in the top overview and stern views, giving a broader, more solid silhouette without new clipping, floating parts, or bloom regression. They still read primarily as gold lattice scaffolding rather than distinct cambered membranes, and the central hull/engine remains cluttered with the cyan stern wheel overpowering nearby detail.
-1. Give the sail membranes a distinct amber material with camber shading, rib shadows, and texture variation so they read as sails instead of empty gold frames.
-2. Strengthen the central hull readability with an underbelly observation gondola / stern gallery of warm windows and reduce the cyan bloom intensity on the stern aether wheel.
+- **Critique:** The AFTER sail wings show slightly richer amber quilted shading and rib/seam variation, especially in the hero and top views, with no regression in engines, bloom, or draw calls. The membranes still read mostly as gold filigree frames rather than convincing fabric sails, and the silhouette and hull detail remain largely unchanged.
+1. Give wing membranes real opaque sailcloth geometry with deeper camber, stitching, and panel seams, varying amber color and roughness across panels instead of relying on lattice shading.
+2. Add a distinct underbelly observation gondola and stern captain's gallery with warm arched windows and brass railings to break up the flat hull underside.
 
 ## Failed / Rejected Attempts (Do Not Repeat)
 - Iter 031 (REJECTED): Added src/astrolabe.js: a precessing concentric brass astrolabe gyroscope above the stern nozzle (spinning rim with instanced spokes/beacons, precessing mid/inner rings, glowing hub) plus two tiny brass scout drones in loose elliptical formation orbits (high above the wings, low below the keel) with banking, bobbing, spinning gyros and flickering cyan thrusters. — The four views are virtually identical: no concentric astrolabe above the stern nozzle and no readable scout drones appear in hero, stern, close-up, or top views despite the added
