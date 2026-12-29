@@ -201,17 +201,122 @@ def http_json(url: str, payload: dict | None = None, timeout: int = 900) -> dict
     return box["result"]
 
 
+def _is_chat_model(entry: dict) -> bool:
+    """Returns True only for real LLM/VLM models (excludes DFlash drafters and embeddings)."""
+    mid = (entry.get("id") or "").lower()
+    arch = (entry.get("arch") or "").lower()
+    mtype = (entry.get("type") or "").lower()
+    if arch == "dflash" or mtype == "embeddings":
+        return False
+    if "dflash" in mid or "embed" in mid:
+        return False
+    return True
+
+
+def _get_bionic_last_selected_model_id(valid_ids: set[str]) -> str | None:
+    """Best-effort lookup of the user's last selected model in Bionic settings."""
+    try:
+        internal_dir = Path.home() / ".lmstudio" / "apps" / "bionic" / ".internal"
+        settings_path = internal_dir / "settings.json"
+        index_path = internal_dir / "model-index-cache.json"
+        if not settings_path.exists() or not index_path.exists():
+            return None
+        settings = json.loads(settings_path.read_text(encoding="utf-8"))
+        indexed_id = (
+            (settings.get("sessions") or {})
+            .get("lastSelectedModelSpecifier", {})
+            .get("indexedModelIdentifier")
+        )
+        if not indexed_id:
+            return None
+        index_data = json.loads(index_path.read_text(encoding="utf-8"))
+        for entry in index_data.get("models", []):
+            if entry.get("indexedModelIdentifier") != indexed_id:
+                continue
+            default_id = entry.get("defaultIdentifier")
+            if default_id and default_id in valid_ids:
+                return default_id
+            for aid in entry.get("autoIdentifiers") or []:
+                if aid in valid_ids:
+                    return aid
+        return None
+    except Exception:
+        return None
+
+
 def detect_model(base_url: str, requested_model: str) -> str:
-    url = f"{base_url.rstrip('/')}/models"
+    base = base_url.rstrip("/")
+    api_v0_url = f"{base[:-3]}/api/v0/models" if base.endswith("/v1") else f"{base}/api/v0/models"
+
+    # Prefer Bionic / LM Studio native endpoint so we can inspect arch, type, and loaded state.
+    v0_data = None
+    try:
+        resp = http_json(api_v0_url, payload=None, timeout=15)
+        if isinstance(resp, dict) and isinstance(resp.get("data"), list):
+            v0_data = resp
+    except Exception:
+        v0_data = None
+
+    if v0_data is not None:
+        all_entries = [m for m in v0_data.get("data", []) if m.get("id")]
+        by_id = {m["id"]: m for m in all_entries}
+        chat_models = [m for m in all_entries if _is_chat_model(m)]
+        loaded_models = [m for m in chat_models if m.get("state") == "loaded"]
+        valid_ids = [m["id"] for m in chat_models]
+
+        if requested_model:
+            entry = by_id.get(requested_model)
+            if entry is not None and not _is_chat_model(entry):
+                raise RuntimeError(
+                    f"Il modello '{requested_model}' è un drafter/embedding ({entry.get('arch') or entry.get('type')}), "
+                    f"non un LLM/VLM utilizzabile. Modelli validi installati: {', '.join(valid_ids) or '(nessuno)'}"
+                )
+            if entry is not None and entry.get("state") != "loaded":
+                log(
+                    f"[INFO] Il modello '{requested_model}' non è ancora in VRAM: "
+                    "Bionic lo caricherà on-demand (JIT) alla prima richiesta."
+                )
+            return requested_model
+
+        if loaded_models:
+            # Prefer a loaded VLM (supports vision) over a text-only LLM.
+            for m in loaded_models:
+                if (m.get("type") or "").lower() == "vlm":
+                    return m["id"]
+            return loaded_models[0]["id"]
+
+        if chat_models:
+            chosen = _get_bionic_last_selected_model_id(set(valid_ids))
+            if not chosen:
+                chosen = next(
+                    (m["id"] for m in chat_models if (m.get("type") or "").lower() == "vlm"),
+                    chat_models[0]["id"],
+                )
+            log(
+                f"Nessun modello attualmente in VRAM -> seleziono '{chosen}' "
+                "(caricamento JIT automatico su Bionic)."
+            )
+            return chosen
+
+        raise RuntimeError(
+            "Nessun modello LLM/VLM valido installato in Bionic! "
+            "Scarica o importa un modello chat/vision in Bionic e riprova."
+        )
+
+    # Fallback for non-Bionic / generic OpenAI-compatible servers.
+    url = f"{base}/models"
     data = http_json(url, payload=None, timeout=15)
-    models = [m.get("id") for m in data.get("data", []) if m.get("id")]
+    models = [
+        m.get("id")
+        for m in data.get("data", [])
+        if m.get("id") and "embed" not in m["id"].lower() and "dflash" not in m["id"].lower()
+    ]
     if not models:
         raise RuntimeError(
-            "Nessun modello trovato su Bionic! Assicurati che Muse Glimmer 1.5 30B UD sia caricato."
+            "Nessun modello LLM/VLM trovato sul server! Assicurati che il modello sia caricato."
         )
     if requested_model:
         return requested_model
-    # Prefer Muse / Glimmer if multiple models exist
     for m in models:
         if "glimmer" in m.lower() or "muse" in m.lower():
             return m
@@ -805,7 +910,8 @@ def main():
         model = detect_model(args.base_url, args.model)
     except Exception as e:
         log(f"ERRORE: {e}")
-        log("-> Apri Bionic > Impostazioni > Modelli locali > API dei modelli locali e attiva 'Server API locale'!")
+        if "Impossibile connettersi" in str(e):
+            log("-> Apri Bionic > Impostazioni > Modelli locali > API dei modelli locali e attiva 'Server API locale'!")
         sys.exit(1)
 
     log(f"Modello rilevato: {model}")
@@ -871,6 +977,9 @@ def main():
             log(f"  [ERRORE ITERAZIONE] {e}")
             rollback_working_tree()
             total_count += 1
+            if "No models loaded" in str(e):
+                log("Bionic ha rifiutato la richiesta con 'No models loaded': verifica che il caricamento JIT sia attivo o carica il modello manualmente in Bionic.")
+                break
             time.sleep(5)
 
         iter_num += 1
